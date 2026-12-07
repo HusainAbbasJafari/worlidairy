@@ -10,8 +10,10 @@ import { orderFor } from '../domain/order.js';
 import { ratingSummary } from '../domain/rating.js';
 import { quantityOn } from '../domain/schedule.js';
 import { addDays, istDate, type IsoDate } from '../domain/time.js';
+import { isLowBalance } from '../domain/wallet.js';
 import { HttpError } from '../errors.js';
 import { getSettings } from '../settings.js';
+import { customerCoverage } from '../wallet/coverage.js';
 import { month as monthParam } from './month.js';
 import { scheduleInclude, toSchedule } from './subscriptions.js';
 
@@ -89,6 +91,7 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
     db.delivery.findUnique({ where: { customerId_date: { customerId: id, date: toDb(tomorrow) } } }),
   ]);
 
+  const coverage = await customerCoverage(id, customer.walletBalancePaise);
   const product = (productId: string) => products.find((p) => p.id === productId)!;
   const schedules = subscriptions.map(toSchedule).filter((s) => !s.endDate || s.endDate >= from);
   const extras = addOns.map((a) => ({ productId: a.productId, quantity: a.quantity, date: fromDb(a.date) }));
@@ -98,6 +101,8 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
   res.json({
     profile: { name, address: customer.address, instructions: customer.instructions },
     walletBalancePaise: customer.walletBalancePaise,
+    // How many coming delivery days the balance pays for; `low` when fewer than 2.
+    walletCoverage: { ...coverage, low: isLowBalance(coverage) },
     cutoffTime,
     tomorrow,
     firstEditableDate: from,
