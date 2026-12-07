@@ -49,9 +49,11 @@ async function activeProduct(id: string) {
   return product;
 }
 
+/** A rider needs somewhere to go and someone to call: address and phone come before the first order. */
 async function assertHasAddress(customerId: string) {
-  const customer = await db.customer.findUnique({ where: { userId: customerId } });
+  const customer = await db.customer.findUnique({ where: { userId: customerId }, include: { user: true } });
   if (!customer?.address) throw new HttpError(400, 'Add your delivery address first.');
+  if (!customer.user.phone) throw new HttpError(400, 'Add your mobile number first, so the rider can reach you.');
 }
 
 export const customerRoutes = Router();
