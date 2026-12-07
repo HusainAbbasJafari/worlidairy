@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { AuthProvider, useAuth } from '@/auth';
-import { colors } from '@/theme';
+import { colors, stackOptions } from '@/theme';
 
 export default function RootLayout() {
   return (
@@ -24,18 +24,11 @@ function Screens() {
   }
 
   return (
-    <Stack
-      screenOptions={{
-        headerTitleAlign: 'center',
-        headerStyle: { backgroundColor: colors.navy },
-        headerTintColor: colors.white,
-        contentStyle: { backgroundColor: colors.cream },
-      }}
-    >
+    <Stack screenOptions={stackOptions}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       {/* Each role can open only its own screens. The server checks the role again on every request. */}
       <Stack.Protected guard={role === 'CUSTOMER'}>
-        <Stack.Screen name="customer/index" />
+        <Stack.Screen name="customer" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={role === 'RIDER'}>
         <Stack.Screen name="rider/index" />
