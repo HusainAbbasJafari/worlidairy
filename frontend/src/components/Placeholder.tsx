@@ -1,15 +1,19 @@
 import { Stack } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { colors } from '@/theme';
 
-export function Placeholder({ title }: { title: string }) {
+export function Placeholder({ title, image }: { title: string; image?: ImageSourcePropType }) {
   return (
     <View style={styles.container}>
       <Stack.Screen options={{ title }} />
-      <Text>{title} screens go here.</Text>
+      {image && <Image source={image} style={styles.image} resizeMode="contain" />}
+      <Text style={styles.text}>{title} screens go here.</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
+  image: { width: '100%', maxWidth: 480, height: 260 },
+  text: { color: colors.text },
 });
