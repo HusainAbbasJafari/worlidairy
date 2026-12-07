@@ -1,3 +1,6 @@
+// All money is stored as whole paise (₹60 = 6000) to avoid rounding errors.
+// Calendar days (@db.Date) are IST days.
+
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -5,4 +8,251 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  RIDER
+  ADMIN
+}
+
+enum Frequency {
+  DAILY
+  ALTERNATE
+  WEEKDAYS
+}
+
+enum DeliveryStatus {
+  PENDING
+  DELIVERED
+  NOT_DELIVERED
+}
+
+enum NotDeliveredReason {
+  CUSTOMER_UNAVAILABLE
+  GATE_LOCKED
+  ADDRESS_NOT_FOUND
+  MISSED_WINDOW
+}
+
+enum WalletTxnType {
+  RECHARGE
+  DELIVERY
+  OFFER_BONUS
+  REWARD
+  ADMIN_ADJUSTMENT
+  REFUND
+}
+
+enum OfferType {
+  RECHARGE_BONUS // extra credit on a recharge of at least minRechargePaise
+  INTRO_PRICE    // new subscribers pay valuePaise per unit for the first `days` days
+}
+
+model User {
+  id        String   @id @default(cuid())
+  phone     String   @unique
+  name      String
+  role      Role     @default(CUSTOMER)
+  createdAt DateTime @default(now())
+
+  customer Customer?
+  route    Customer[] @relation("RiderRoute")
+}
+
+model Customer {
+  userId             String  @id
+  user               User    @relation(fields: [userId], references: [id])
+  address            String  @default("")
+  latitude           Float?
+  longitude          Float?
+  instructions       String  @default("")
+  riderId            String?
+  rider              User?   @relation("RiderRoute", fields: [riderId], references: [id])
+  routeOrder         Int     @default(0)
+  // Always changed in the same database transaction as a WalletTransaction.
+  walletBalancePaise Int     @default(0)
+
+  subscriptions Subscription[]
+  addOns        AddOn[]
+  deliveries    Delivery[]
+  transactions  WalletTransaction[]
+  payments      PaymentOrder[]
+  redemptions   OfferRedemption[]
+  rewards       MilestoneReward[]
+}
+
+model Product {
+  id         String  @id @default(cuid())
+  name       String
+  unit       String
+  pricePaise Int
+  imageUrl   String?
+  active     Boolean @default(true)
+
+  subscriptions Subscription[]
+  addOns        AddOn[]
+  deliveryItems DeliveryItem[]
+}
+
+model Subscription {
+  id         String    @id @default(cuid())
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [userId])
+  productId  String
+  product    Product   @relation(fields: [productId], references: [id])
+  frequency  Frequency
+  weekdays   Int[]     // 0 = Sunday ... 6 = Saturday, only for WEEKDAYS
+  startDate  DateTime  @db.Date
+  endDate    DateTime? @db.Date
+  createdAt  DateTime  @default(now())
+
+  quantities QuantityChange[]
+  pauses     Pause[]
+}
+
+// Quantity is dated, so a change made after the cutoff cannot alter tomorrow's order.
+model QuantityChange {
+  id             String       @id @default(cuid())
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  effectiveFrom  DateTime     @db.Date
+  quantity       Int
+
+  @@unique([subscriptionId, effectiveFrom])
+}
+
+// "Skip tomorrow" is a pause where fromDate == toDate.
+model Pause {
+  id             String       @id @default(cuid())
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+  fromDate       DateTime     @db.Date
+  toDate         DateTime     @db.Date
+}
+
+model AddOn {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [userId])
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id])
+  date       DateTime @db.Date
+  quantity   Int
+
+  @@unique([customerId, productId, date])
+}
+
+// One stop per customer per day. Created when that day's orders lock.
+model Delivery {
+  id             String              @id @default(cuid())
+  customerId     String
+  customer       Customer            @relation(fields: [customerId], references: [userId])
+  date           DateTime            @db.Date
+  riderId        String?
+  routeOrder     Int                 @default(0)
+  status         DeliveryStatus      @default(PENDING)
+  reason         NotDeliveredReason?
+  markedAt       DateTime?
+  proofPhotoUrl  String?
+  proofLatitude  Float?
+  proofLongitude Float?
+
+  items DeliveryItem[]
+
+  @@unique([customerId, date])
+  @@index([date, riderId])
+}
+
+model DeliveryItem {
+  id             String   @id @default(cuid())
+  deliveryId     String
+  delivery       Delivery @relation(fields: [deliveryId], references: [id])
+  productId      String
+  product        Product  @relation(fields: [productId], references: [id])
+  quantity       Int
+  unitPricePaise Int // price frozen when the order locked
+}
+
+model WalletTransaction {
+  id                String        @id @default(cuid())
+  customerId        String
+  customer          Customer      @relation(fields: [customerId], references: [userId])
+  type              WalletTxnType
+  amountPaise       Int // positive = credit, negative = debit
+  balanceAfterPaise Int
+  note              String
+  // Unique, e.g. "delivery:<id>" or "razorpay:<paymentId>": the same event cannot be applied twice.
+  idempotencyKey    String        @unique
+  createdAt         DateTime      @default(now())
+
+  @@index([customerId, createdAt])
+}
+
+model PaymentOrder {
+  id                String    @id @default(cuid())
+  razorpayOrderId   String    @unique
+  razorpayPaymentId String?   @unique
+  customerId        String
+  customer          Customer  @relation(fields: [customerId], references: [userId])
+  amountPaise       Int
+  paidAt            DateTime?
+  createdAt         DateTime  @default(now())
+}
+
+// Offline actions from a rider's phone. The phone generates the id, so a re-sync is a no-op.
+model RiderAction {
+  clientActionId String   @id
+  riderId        String
+  deliveryId     String
+  deviceTime     DateTime
+  receivedAt     DateTime @default(now())
+  accepted       Boolean
+  message        String
+}
+
+model Offer {
+  id               String    @id @default(cuid())
+  name             String
+  type             OfferType
+  valuePaise       Int
+  minRechargePaise Int?
+  days             Int?
+  newCustomersOnly Boolean   @default(false)
+  startDate        DateTime  @db.Date
+  endDate          DateTime  @db.Date
+  usageLimit       Int       @default(1) // per customer
+  active           Boolean   @default(true)
+
+  redemptions OfferRedemption[]
+}
+
+model OfferRedemption {
+  id             String   @id @default(cuid())
+  offerId        String
+  offer          Offer    @relation(fields: [offerId], references: [id])
+  customerId     String
+  customer       Customer @relation(fields: [customerId], references: [userId])
+  discountPaise  Int
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
+
+  @@index([offerId, customerId])
+}
+
+model MilestoneReward {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [userId])
+  days       Int
+  createdAt  DateTime @default(now())
+
+  @@unique([customerId, days])
+}
+
+// Single row, id = 1.
+model Settings {
+  id          Int    @id @default(1)
+  cutoffTime  String @default("20:00") // IST, HH:mm
+  lockoutTime String @default("07:00") // IST, HH:mm
 }
