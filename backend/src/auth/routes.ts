@@ -6,6 +6,8 @@ import type { User } from '../generated/prisma/client.js';
 import { requireUser } from './middleware.js';
 import { checkPassword, hashPassword, passwordProblem } from './password.js';
 import { normalizePhone } from './phone.js';
+import { isDuplicateKey } from '../transactions.js';
+import { verifyGoogleIdToken } from './google.js';
 import { createToken } from './token.js';
 
 // No SMS or email provider: every phone number and email address uses this code. See README.
@@ -75,6 +77,27 @@ authRoutes.post('/auth/password', async (req, res) => {
     throw new HttpError(401, 'Email or password is not correct. No password yet? Sign in with an email code instead.');
   }
   res.json(signedIn(user));
+});
+
+// "Continue with Google". The same Google account always reaches the same user. A first Google sign-in joins
+// the account that already has that (Google-verified) email, staff included; otherwise it makes a new customer.
+authRoutes.post('/auth/google', async (req, res) => {
+  const { idToken } = z.object({ idToken: z.string().min(20).max(5000) }).parse(req.body);
+  const google = await verifyGoogleIdToken(idToken);
+  const signInWithGoogle = async () => {
+    const known = await db.user.findUnique({ where: { googleId: google.googleId } });
+    if (known) return known;
+    const sameEmail = await db.user.findUnique({ where: { email: google.email } });
+    if (sameEmail) return db.user.update({ where: { id: sameEmail.id }, data: { googleId: google.googleId } });
+    return db.user.create({ data: { email: google.email, googleId: google.googleId, ...newCustomer, name: google.name ?? newCustomer.name } });
+  };
+  try {
+    res.json(signedIn(await signInWithGoogle()));
+  } catch (e) {
+    // Two taps at once: the other one created the account first.
+    if (!isDuplicateKey(e)) throw e;
+    res.json(signedIn(await signInWithGoogle()));
+  }
 });
 
 authRoutes.get('/me', requireUser(), (_req, res) => {
