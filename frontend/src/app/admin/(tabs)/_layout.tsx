@@ -13,6 +13,7 @@ export default function AdminTabs() {
   return (
     <Tabs tabBar={(props) => <TabBar {...props} tabs={tabs} />} screenOptions={{ headerShown: false }}>
       <Tabs.Screen name="index" options={{ title: 'Today' }} />
+      <Tabs.Screen name="demand" options={{ title: 'Demand' }} />
     </Tabs>
   );
 }
