@@ -5,8 +5,12 @@ import { storage } from './storage';
 export interface User {
   id: string;
   name: string;
-  phone: string;
+  /** Missing for someone who joined with email or Google and has not added a number yet. */
+  phone: string | null;
+  email: string | null;
   role: 'CUSTOMER' | 'RIDER' | 'ADMIN';
+  hasPassword?: boolean;
+  hasGoogle?: boolean;
 }
 
 interface Session {
