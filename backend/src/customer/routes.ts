@@ -5,6 +5,7 @@ import { fromDb, toDb } from '../dates.js';
 import { db } from '../db.js';
 import { firstEditableDate } from '../domain/cutoff.js';
 import { orderFor } from '../domain/order.js';
+import { quantityOn } from '../domain/schedule.js';
 import { addDays, istDate, type IsoDate } from '../domain/time.js';
 import { HttpError } from '../errors.js';
 import { getSettings } from '../settings.js';
@@ -94,6 +95,8 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
         weekdays: s.weekdays,
         startDate: s.startDate,
         quantity: current?.quantity ?? 0,
+        // Units due on the first day the customer can still change; 0 if skipped or not a delivery day.
+        quantityOnFirstEditable: quantityOn(s, from),
         pauses: s.pauses.filter((p) => p.toDate >= tomorrow).sort((a, b) => a.fromDate.localeCompare(b.fromDate)),
       };
     }),
