@@ -36,6 +36,12 @@
     "scheme": "worlidairy",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "0dcf1bd7-a520-4b7b-a482-cb6f27dec55d"
+      }
+    },
+    "owner": "jafrihusain"
   }
 }
