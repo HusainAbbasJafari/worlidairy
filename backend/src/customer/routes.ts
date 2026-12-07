@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireUser } from '../auth/middleware.js';
 import { fromDb, toDb } from '../dates.js';
 import { db } from '../db.js';
+import { ensureDeliveryDays } from '../delivery/engine.js';
 import { calendarDay } from '../domain/calendar.js';
 import { firstEditableDate } from '../domain/cutoff.js';
 import { orderFor } from '../domain/order.js';
@@ -69,10 +70,11 @@ customerRoutes.get('/products', requireUser(), async (_req, res) => {
 
 customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
   const { id, name } = res.locals.user;
+  await ensureDeliveryDays();
   const { cutoffTime, from } = await editableFrom();
   const tomorrow = addDays(istDate(new Date()), 1);
 
-  const [customer, subscriptions, addOns, products, favourites, ratings, delivered] = await Promise.all([
+  const [customer, subscriptions, addOns, products, favourites, ratings, delivered, tomorrowStop] = await Promise.all([
     db.customer.findUniqueOrThrow({ where: { userId: id } }),
     db.subscription.findMany({ where: { customerId: id }, include: scheduleInclude, orderBy: { createdAt: 'asc' } }),
     db.addOn.findMany({ where: { customerId: id, date: { gte: toDb(tomorrow) } }, orderBy: { date: 'asc' } }),
@@ -84,6 +86,7 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
       distinct: ['productId'],
       select: { productId: true },
     }),
+    db.delivery.findUnique({ where: { customerId_date: { customerId: id, date: toDb(tomorrow) } } }),
   ]);
 
   const product = (productId: string) => products.find((p) => p.id === productId)!;
@@ -99,6 +102,8 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
     tomorrow,
     firstEditableDate: from,
     tomorrowOrder: lines(tomorrow),
+    // Set once tomorrow's order has locked, e.g. NOT_DELIVERED / LOW_BALANCE when the wallet could not cover it.
+    tomorrowStop: tomorrowStop && { status: tomorrowStop.status, reason: tomorrowStop.reason },
     editableOrder: lines(from),
     subscriptions: schedules.map((s) => {
       // The quantity that applies to the next day the customer can still change.
@@ -292,6 +297,7 @@ customerRoutes.get('/customer/calendar', customerOnly, async (req, res) => {
   for (let d = first; d.startsWith(month); d = addDays(d, 1)) days.push(d);
   const last = days.at(-1)!;
   const customerId = res.locals.user.id;
+  await ensureDeliveryDays();
 
   const [deliveries, subscriptions, addOns, products] = await Promise.all([
     db.delivery.findMany({
