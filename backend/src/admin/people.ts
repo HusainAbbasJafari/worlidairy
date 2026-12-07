@@ -5,6 +5,7 @@ import { normalizePhone } from '../auth/phone.js';
 import { scheduleInclude, toSchedule } from '../customer/subscriptions.js';
 import { toDb } from '../dates.js';
 import { db } from '../db.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { firstEditableDate } from '../domain/cutoff.js';
 import { quantityOn } from '../domain/schedule.js';
 import { istDate } from '../domain/time.js';
@@ -16,53 +17,68 @@ import { adjustWallet } from '../wallet/adjust.js';
 export const peopleRoutes = Router();
 const adminOnly = requireUser('ADMIN');
 
+/** What the admin sees of a customer, with subscriptions as they stand on `from`, the next day that can still change. */
+const customerInclude = (from: string) =>
+  ({
+    user: true,
+    rider: true,
+    subscriptions: { where: { OR: [{ endDate: null }, { endDate: { gte: toDb(from) } }] }, include: { ...scheduleInclude, product: true } },
+  }) satisfies Prisma.CustomerInclude;
+type CustomerRow = Prisma.CustomerGetPayload<{ include: ReturnType<typeof customerInclude> }>;
+
+function describeCustomer(c: CustomerRow, from: string) {
+  return {
+    id: c.userId,
+    name: c.user.name,
+    phone: c.user.phone,
+    address: c.address,
+    instructions: c.instructions,
+    walletBalancePaise: c.walletBalancePaise,
+    rider: c.rider && { id: c.rider.id, name: c.rider.name },
+    routeOrder: c.routeOrder,
+    subscriptions: c.subscriptions.map((row) => {
+      const s = toSchedule(row);
+      const start = s.startDate > from ? s.startDate : from;
+      const current = s.quantities.filter((q) => q.effectiveFrom <= start).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).at(-1);
+      return {
+        id: s.id,
+        product: { id: row.product.id, name: row.product.name, unit: row.product.unit, pricePaise: row.product.pricePaise },
+        frequency: s.frequency,
+        weekdays: s.weekdays,
+        startDate: s.startDate,
+        quantity: current?.quantity ?? 0,
+        // Paused (vacation or skip) on the next day that can still change.
+        pausedOnNext: s.pauses.some((p) => p.fromDate <= from && from <= p.toDate),
+        quantityOnNext: quantityOn(s, from),
+      };
+    }),
+  };
+}
+
+async function nextEditableDate() {
+  const { cutoffTime } = await getSettings();
+  return firstEditableDate(new Date(), cutoffTime);
+}
+
 // Every customer with their subscriptions, wallet balance and rider. `q` filters by name, phone or address.
 peopleRoutes.get('/admin/customers', adminOnly, async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-  const { cutoffTime } = await getSettings();
-  const from = firstEditableDate(new Date(), cutoffTime);
-
+  const from = await nextEditableDate();
   const customers = await db.customer.findMany({
     where: q
       ? { OR: [{ user: { name: { contains: q, mode: 'insensitive' } } }, { user: { phone: { contains: q } } }, { address: { contains: q, mode: 'insensitive' } }] }
       : {},
-    include: {
-      user: true,
-      rider: true,
-      subscriptions: { where: { OR: [{ endDate: null }, { endDate: { gte: toDb(from) } }] }, include: { ...scheduleInclude, product: true } },
-    },
+    include: customerInclude(from),
     orderBy: { user: { name: 'asc' } },
   });
+  res.json({ nextEditableDate: from, customers: customers.map((c) => describeCustomer(c, from)) });
+});
 
-  res.json({
-    nextEditableDate: from,
-    customers: customers.map((c) => ({
-      id: c.userId,
-      name: c.user.name,
-      phone: c.user.phone,
-      address: c.address,
-      instructions: c.instructions,
-      walletBalancePaise: c.walletBalancePaise,
-      rider: c.rider && { id: c.rider.id, name: c.rider.name },
-      routeOrder: c.routeOrder,
-      subscriptions: c.subscriptions.map((row) => {
-        const s = toSchedule(row);
-        const start = s.startDate > from ? s.startDate : from;
-        const current = s.quantities.filter((q) => q.effectiveFrom <= start).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)).at(-1);
-        return {
-          id: s.id,
-          product: { id: row.product.id, name: row.product.name, unit: row.product.unit, pricePaise: row.product.pricePaise },
-          frequency: s.frequency,
-          weekdays: s.weekdays,
-          startDate: s.startDate,
-          quantity: current?.quantity ?? 0,
-          // Paused (vacation or skip) on the next day that can still change.
-          pausedOnNext: s.pauses.some((p) => p.fromDate <= from && from <= p.toDate),
-          quantityOnNext: quantityOn(s, from),
-        };
-      }),
-    })),
-  });
+peopleRoutes.get('/admin/customers/:id', adminOnly, async (req, res) => {
+  const from = await nextEditableDate();
+  const customer = await db.customer.findUnique({ where: { userId: String(req.params.id) }, include: customerInclude(from) });
+  if (!customer) throw new HttpError(404, 'Customer not found.');
+  res.json({ nextEditableDate: from, customer: describeCustomer(customer, from) });
 });
 
 // The last wallet lines of one customer, for the adjustment screen.
