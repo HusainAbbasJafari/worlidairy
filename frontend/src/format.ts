@@ -9,7 +9,12 @@ const timeFormat = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '
 /** An instant as an IST clock time, "6:12 am", whatever the phone's time zone. */
 export const formatTimeIst = (instant: string) => timeFormat.format(new Date(instant));
 
-export const addDays = (date: string, days: number) =>
+const dateTimeFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+
+/** An instant as an IST date and time, "8 Dec, 6:12 am". */
+export const formatDateTimeIst = (instant: string) => dateTimeFormat.format(new Date(instant));
+
+export const addDays =(date: string, days: number) =>
   new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 
 export const formatRupees = (paise: number) =>

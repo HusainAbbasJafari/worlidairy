@@ -9,6 +9,7 @@ export default function CustomerLayout() {
       <Stack.Screen name="product/[id]" />
       <Stack.Screen name="subscribe" />
       <Stack.Screen name="subscription" />
+      <Stack.Screen name="wallet" />
     </Stack>
   );
 }

@@ -1,5 +1,6 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '@/auth';
 import { Header } from '@/components/Header';
 import { Icon } from '@/components/Icon';
@@ -58,7 +59,7 @@ export default function Profile() {
           </Header>
         }
       >
-        <View style={styles.wallet}>
+        <Pressable style={styles.wallet} onPress={() => router.push('/customer/wallet')} accessibilityRole="button">
           <View style={styles.walletIcon}>
             <Icon name="wallet" size={24} color={colors.mint} />
           </View>
@@ -66,7 +67,9 @@ export default function Profile() {
             <Text style={styles.walletLabel}>Wallet balance</Text>
             <Price paise={home.walletBalancePaise} size={26} />
           </View>
-        </View>
+          <Text style={styles.walletLink}>Recharge & history</Text>
+          <Icon name="forward" size={20} />
+        </Pressable>
 
         <Card>
           <Title>Delivery details</Title>
@@ -117,6 +120,7 @@ const styles = StyleSheet.create({
   wallet: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: pastels.mint, borderRadius: 22, padding: 16 },
   walletIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
   walletLabel: { color: colors.ink, opacity: 0.75 },
+  walletLink: { color: colors.ink, fontWeight: '700' },
   label: { fontWeight: '700', color: colors.ink, marginTop: 4 },
   input: { backgroundColor: colors.page, borderWidth: 1.5, borderColor: colors.line, borderRadius: 16, padding: 14, fontSize: 16, color: colors.ink },
   multiline: { minHeight: 80, textAlignVertical: 'top' },

@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 // In development, reach the server on the same computer that serves the app,
 // so a phone running Expo Go needs no configuration.
 const devHost = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost';
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? `http://${devHost}:4000`;
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? `http://${devHost}:4000`;
 
 export class ApiError extends Error {
   constructor(
