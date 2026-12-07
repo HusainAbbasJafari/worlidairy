@@ -32,3 +32,9 @@ npm start
 
 Project skeleton only. Features, architecture notes, assumptions and business answers will be
 added as they are built.
+
+## Brand assets
+
+This is a take-home prototype. The logo and product photos in `frontend/assets/brand/` belong to
+Worli Dairy and were taken from worlidairy.com. The rider, route-complete, curd and butter
+illustrations were drawn for this app.
