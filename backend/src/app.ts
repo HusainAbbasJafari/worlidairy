@@ -4,6 +4,7 @@ import { authRoutes } from './auth/routes.js';
 import { customerRoutes } from './customer/routes.js';
 import { errorHandler } from './errors.js';
 import { riderRoutes } from './rider/routes.js';
+import { walletRoutes } from './wallet/routes.js';
 
 export function createApp() {
   const app = express();
@@ -16,6 +17,7 @@ export function createApp() {
   app.use(authRoutes);
   app.use(customerRoutes);
   app.use(riderRoutes);
+  app.use(walletRoutes);
   app.use(errorHandler);
 
   return app;
