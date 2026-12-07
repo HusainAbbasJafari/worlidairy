@@ -1,0 +1,231 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { requireUser } from '../auth/middleware.js';
+import { fromDb, toDb } from '../dates.js';
+import { db } from '../db.js';
+import { firstEditableDate } from '../domain/cutoff.js';
+import { orderFor } from '../domain/order.js';
+import { addDays, istDate, type IsoDate } from '../domain/time.js';
+import { HttpError } from '../errors.js';
+import { getSettings } from '../settings.js';
+import { scheduleInclude, toSchedule } from './subscriptions.js';
+
+const date = z.string().refine((v) => {
+  const time = Date.parse(v);
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(time) && new Date(time).toISOString().startsWith(v);
+}, 'Pick a valid date.');
+const quantity = z.number().int().min(1, 'Quantity must be at least 1.').max(20, 'At most 20 per day.');
+
+/** The server's clock decides what can still change. The app's clock is never used. */
+async function editableFrom() {
+  const { cutoffTime } = await getSettings();
+  return { cutoffTime, from: firstEditableDate(new Date(), cutoffTime) };
+}
+
+/** Refuses a day that is already locked, instead of silently changing a different day. */
+async function assertEditable(day: IsoDate) {
+  const { cutoffTime, from } = await editableFrom();
+  if (day < from) {
+    throw new HttpError(409, `Orders for ${day} are locked (cutoff ${cutoffTime} IST). The first day you can change is ${from}.`);
+  }
+}
+
+async function ownSubscription(id: string, customerId: string) {
+  const sub = await db.subscription.findFirst({ where: { id, customerId }, include: scheduleInclude });
+  if (!sub) throw new HttpError(404, 'Subscription not found.');
+  return sub;
+}
+
+async function activeProduct(id: string) {
+  const product = await db.product.findFirst({ where: { id, active: true } });
+  if (!product) throw new HttpError(404, 'This product is not available.');
+  return product;
+}
+
+async function assertHasAddress(customerId: string) {
+  const customer = await db.customer.findUnique({ where: { userId: customerId } });
+  if (!customer?.address) throw new HttpError(400, 'Add your delivery address first.');
+}
+
+export const customerRoutes = Router();
+const customerOnly = requireUser('CUSTOMER');
+
+customerRoutes.get('/products', requireUser(), async (_req, res) => {
+  const products = await db.product.findMany({ where: { active: true }, orderBy: { name: 'asc' } });
+  res.json({ products });
+});
+
+customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
+  const { id, name } = res.locals.user;
+  const { cutoffTime, from } = await editableFrom();
+  const tomorrow = addDays(istDate(new Date()), 1);
+
+  const [customer, subscriptions, addOns, products] = await Promise.all([
+    db.customer.findUniqueOrThrow({ where: { userId: id } }),
+    db.subscription.findMany({ where: { customerId: id }, include: scheduleInclude, orderBy: { createdAt: 'asc' } }),
+    db.addOn.findMany({ where: { customerId: id, date: { gte: toDb(tomorrow) } }, orderBy: { date: 'asc' } }),
+    db.product.findMany(),
+  ]);
+
+  const product = (productId: string) => products.find((p) => p.id === productId)!;
+  const schedules = subscriptions.map(toSchedule).filter((s) => !s.endDate || s.endDate >= from);
+  const extras = addOns.map((a) => ({ productId: a.productId, quantity: a.quantity, date: fromDb(a.date) }));
+  const lines = (day: IsoDate) =>
+    orderFor(day, schedules, extras).map((line) => ({ ...line, product: product(line.productId) }));
+
+  res.json({
+    profile: { name, address: customer.address, instructions: customer.instructions },
+    walletBalancePaise: customer.walletBalancePaise,
+    cutoffTime,
+    tomorrow,
+    firstEditableDate: from,
+    tomorrowOrder: lines(tomorrow),
+    editableOrder: lines(from),
+    subscriptions: schedules.map((s) => {
+      // The quantity that applies to the next day the customer can still change.
+      const current = s.quantities
+        .filter((q) => q.effectiveFrom <= (from > s.startDate ? from : s.startDate))
+        .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
+        .at(-1);
+      return {
+        id: s.id,
+        product: product(s.productId),
+        frequency: s.frequency,
+        weekdays: s.weekdays,
+        startDate: s.startDate,
+        quantity: current?.quantity ?? 0,
+        pauses: s.pauses.filter((p) => p.toDate >= tomorrow).sort((a, b) => a.fromDate.localeCompare(b.fromDate)),
+      };
+    }),
+    addOns: extras.map((a) => ({ ...a, product: product(a.productId) })),
+  });
+});
+
+customerRoutes.put('/customer/profile', customerOnly, async (req, res) => {
+  const body = z
+    .object({
+      name: z.string().trim().min(1, 'Enter your name.').max(60),
+      address: z.string().trim().min(5, 'Enter your full address.').max(200),
+      instructions: z.string().trim().max(200),
+    })
+    .parse(req.body);
+  const { id } = res.locals.user;
+  await db.user.update({
+    where: { id },
+    data: { name: body.name, customer: { update: { address: body.address, instructions: body.instructions } } },
+  });
+  res.json({ ok: true });
+});
+
+customerRoutes.post('/customer/subscriptions', customerOnly, async (req, res) => {
+  const body = z
+    .object({
+      productId: z.string(),
+      quantity,
+      frequency: z.enum(['DAILY', 'ALTERNATE', 'WEEKDAYS']),
+      weekdays: z.array(z.number().int().min(0).max(6)).default([]),
+      startDate: date,
+    })
+    .refine((b) => b.frequency !== 'WEEKDAYS' || b.weekdays.length > 0, 'Choose at least one weekday.')
+    .parse(req.body);
+  const customerId = res.locals.user.id;
+
+  await assertEditable(body.startDate);
+  await assertHasAddress(customerId);
+  await activeProduct(body.productId);
+
+  const existing = await db.subscription.findFirst({
+    where: { customerId, productId: body.productId, OR: [{ endDate: null }, { endDate: { gte: toDb(body.startDate) } }] },
+  });
+  if (existing) throw new HttpError(409, 'You already subscribe to this. Change its quantity instead.');
+
+  await db.subscription.create({
+    data: {
+      customerId,
+      productId: body.productId,
+      frequency: body.frequency,
+      weekdays: body.frequency === 'WEEKDAYS' ? [...new Set(body.weekdays)].sort() : [],
+      startDate: toDb(body.startDate),
+      quantities: { create: { effectiveFrom: toDb(body.startDate), quantity: body.quantity } },
+    },
+  });
+  res.status(201).json({ appliedFrom: body.startDate });
+});
+
+customerRoutes.post('/customer/subscriptions/:id/quantity', customerOnly, async (req, res) => {
+  const body = z.object({ quantity }).parse(req.body);
+  const sub = await ownSubscription(String(req.params.id), res.locals.user.id);
+
+  // Takes effect from the first unlocked day, or from the start date if that is later.
+  const { from } = await editableFrom();
+  const start = fromDb(sub.startDate);
+  const effectiveFrom = toDb(from > start ? from : start);
+
+  await db.quantityChange.upsert({
+    where: { subscriptionId_effectiveFrom: { subscriptionId: sub.id, effectiveFrom } },
+    update: { quantity: body.quantity },
+    create: { subscriptionId: sub.id, effectiveFrom, quantity: body.quantity },
+  });
+  res.json({ appliedFrom: fromDb(effectiveFrom) });
+});
+
+// "Skip tomorrow" is a pause with the same from and to date.
+customerRoutes.post('/customer/subscriptions/:id/pauses', customerOnly, async (req, res) => {
+  const body = z
+    .object({ fromDate: date, toDate: date })
+    .refine((b) => b.toDate >= b.fromDate, 'The end date is before the start date.')
+    .parse(req.body);
+  const sub = await ownSubscription(String(req.params.id), res.locals.user.id);
+  await assertEditable(body.fromDate);
+
+  await db.pause.create({
+    data: { subscriptionId: sub.id, fromDate: toDb(body.fromDate), toDate: toDb(body.toDate) },
+  });
+  res.status(201).json({ appliedFrom: body.fromDate });
+});
+
+// Resume: days already locked stay paused, the rest are delivered again.
+customerRoutes.delete('/customer/pauses/:id', customerOnly, async (req, res) => {
+  const pause = await db.pause.findFirst({
+    where: { id: String(req.params.id), subscription: { customerId: res.locals.user.id } },
+  });
+  if (!pause) throw new HttpError(404, 'Pause not found.');
+
+  const { from } = await editableFrom();
+  if (fromDb(pause.toDate) < from) throw new HttpError(409, 'Those days are already locked.');
+
+  if (fromDb(pause.fromDate) >= from) await db.pause.delete({ where: { id: pause.id } });
+  else await db.pause.update({ where: { id: pause.id }, data: { toDate: toDb(addDays(from, -1)) } });
+  res.json({ appliedFrom: from });
+});
+
+customerRoutes.delete('/customer/subscriptions/:id', customerOnly, async (req, res) => {
+  const sub = await ownSubscription(String(req.params.id), res.locals.user.id);
+  const { from } = await editableFrom();
+  await db.subscription.update({ where: { id: sub.id }, data: { endDate: toDb(addDays(from, -1)) } });
+  res.json({ appliedFrom: from });
+});
+
+// One-time extra for the next unlocked day. Quantity 0 removes it.
+customerRoutes.put('/customer/addons', customerOnly, async (req, res) => {
+  const body = z.object({ productId: z.string(), date, quantity: z.number().int().min(0).max(20) }).parse(req.body);
+  const customerId = res.locals.user.id;
+
+  await assertEditable(body.date);
+  const { from } = await editableFrom();
+  if (body.date !== from) throw new HttpError(400, `Add-ons can only be booked for ${from}.`);
+
+  const key = { customerId, productId: body.productId, date: toDb(body.date) };
+  if (body.quantity === 0) {
+    await db.addOn.deleteMany({ where: key });
+  } else {
+    await assertHasAddress(customerId);
+    await activeProduct(body.productId);
+    await db.addOn.upsert({
+      where: { customerId_productId_date: key },
+      update: { quantity: body.quantity },
+      create: { ...key, quantity: body.quantity },
+    });
+  }
+  res.json({ appliedFrom: body.date });
+});

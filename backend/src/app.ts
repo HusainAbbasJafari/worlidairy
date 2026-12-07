@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 import { authRoutes } from './auth/routes.js';
+import { customerRoutes } from './customer/routes.js';
 import { errorHandler } from './errors.js';
 
 export function createApp() {
@@ -12,6 +13,7 @@ export function createApp() {
     res.json({ ok: true, serverTime: new Date().toISOString() });
   });
   app.use(authRoutes);
+  app.use(customerRoutes);
   app.use(errorHandler);
 
   return app;
