@@ -8,9 +8,7 @@ import { planStops } from '../domain/stops.js';
 import { addDays, istDate, type IsoDate } from '../domain/time.js';
 import { HttpError } from '../errors.js';
 import { getSettings } from '../settings.js';
-
-// The database is far away, so transactions get a long timeout.
-const LONG = { maxWait: 20_000, timeout: 60_000 };
+import { isDuplicateKey, LONG_TRANSACTION } from '../transactions.js';
 
 let lastRun = { key: '', at: 0 };
 /** For tests: run the next ensureDeliveryDays in full. */
@@ -97,7 +95,7 @@ async function lockOrders(date: IsoDate, today: IsoDate, now: Date) {
         .filter((s) => made.has(stopId(s.customerId)))
         .flatMap((s) => s.items.map((item) => ({ id: `${stopId(s.customerId)}-${item.productId}`, deliveryId: stopId(s.customerId), ...item }))),
     });
-  }, LONG);
+  }, LONG_TRANSACTION);
 }
 
 export interface RiderActionInput {
@@ -121,8 +119,6 @@ export interface ActionResult {
   /** True when this action was seen before: nothing was done again. */
   duplicate?: boolean;
 }
-
-const isDuplicateKey = (e: unknown) => (e as { code?: string }).code === 'P2002';
 
 /**
  * Applies one Delivered / Not delivered action, once. Sending the same action again returns the first answer.
@@ -193,7 +189,7 @@ export async function applyRiderAction(riderId: string, action: RiderActionInput
         data: { clientActionId: action.clientActionId, riderId, deliveryId: action.deliveryId, deviceTime: new Date(action.takenAt), accepted, message },
       });
       return { clientActionId: action.clientActionId, accepted, message };
-    }, LONG);
+    }, LONG_TRANSACTION);
   } catch (e) {
     // The same action may have arrived twice at the same moment, and this copy lost the race
     // (duplicate key, or the stop changed under it): answer as the first copy did.
