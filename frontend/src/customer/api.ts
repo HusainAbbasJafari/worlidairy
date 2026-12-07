@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { api } from '@/api';
 import { useAuth } from '@/auth';
 
@@ -84,6 +84,44 @@ export function useCustomerAction() {
     }
   };
   return { run, busy };
+}
+
+/**
+ * One-time extras for the first day that can still be changed.
+ * The screen shows a new quantity at once; it is saved after a short pause, one save at a time.
+ */
+export function useExtras(home: CustomerHome | null, reload: () => Promise<void>) {
+  const { session } = useAuth();
+  const [pending, setPending] = useState<Record<string, number>>({});
+  const [error, setError] = useState('');
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const queue = useRef(Promise.resolve());
+  const day = home?.firstEditableDate ?? '';
+
+  const booked = (productId: string) => home?.addOns.find((a) => a.productId === productId && a.date === day)?.quantity ?? 0;
+  const quantityOf = (productId: string) => pending[productId] ?? booked(productId);
+
+  const save = async (productId: string, quantity: number) => {
+    try {
+      await api('/customer/addons', { token: session?.token, method: 'PUT', body: { productId, date: day, quantity } });
+      await reload();
+      setError('');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    // Keep a newer number the customer picked while this one was saving.
+    setPending(({ [productId]: shown, ...rest }) => (shown === undefined || shown === quantity ? rest : { ...rest, [productId]: shown }));
+  };
+
+  const setQuantity = (productId: string, quantity: number) => {
+    setPending((p) => ({ ...p, [productId]: quantity }));
+    clearTimeout(timers.current[productId]);
+    timers.current[productId] = setTimeout(() => {
+      queue.current = queue.current.then(() => save(productId, quantity));
+    }, 500);
+  };
+
+  return { day, quantityOf, setQuantity, error };
 }
 
 /** The active product catalogue. */
