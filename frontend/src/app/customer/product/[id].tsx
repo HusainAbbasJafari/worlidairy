@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Header } from '@/components/Header';
 import { Icon } from '@/components/Icon';
-import { Button, Chip, Loading, Muted, Notice, Price, ProductImage, Screen, Stepper, type Tone } from '@/components/ui';
+import { Button, Chip, IconButton, Loading, Muted, Notice, Price, ProductImage, Screen, Stepper, type Tone } from '@/components/ui';
 import { useCustomerAction, useCustomerHome, useProducts } from '@/customer/api';
 import { familyOf } from '@/customer/catalog';
 import { formatDay, formatRupees, frequencyLabel } from '@/format';
@@ -21,6 +21,7 @@ export default function ProductDetails() {
   const [mode, setMode] = useState<Mode>('subscribe');
   const [count, setCount] = useState<number | null>(null);
   const [notice, setNotice] = useState<{ tone: Tone; text: string } | null>(null);
+  const [favouriteShown, setFavouriteShown] = useState<boolean | null>(null);
 
   const product = catalogue.products?.find((p) => p.id === id);
   if (!home || !product) {
@@ -34,6 +35,32 @@ export default function ProductDetails() {
   const day = home.firstEditableDate;
   const booked = home.addOns.find((a) => a.productId === product.id && a.date === day)?.quantity ?? 0;
   const quantity = count ?? (mode === 'once' ? booked || 1 : 1);
+  const favourite = favouriteShown ?? home.favouriteIds.includes(product.id);
+  const myStars = home.myRatings.find((r) => r.productId === product.id)?.stars ?? 0;
+  const canRate = home.ratableProductIds.includes(product.id);
+  const rating = product.rating;
+
+  // The heart changes at once; the server catches up.
+  const toggleFavourite = async () => {
+    setFavouriteShown(!favourite);
+    try {
+      await run(`/customer/favourites/${product.id}`, favourite ? 'DELETE' : 'PUT');
+      await reload();
+    } catch (e) {
+      setNotice({ tone: 'error', text: (e as Error).message });
+    }
+    setFavouriteShown(null);
+  };
+
+  const rate = async (stars: number) => {
+    try {
+      await run(`/customer/ratings/${product.id}`, 'PUT', { stars });
+      await Promise.all([reload(), catalogue.reload()]);
+      setNotice({ tone: 'success', text: `Thanks! You gave ${product.name} ${stars} star${stars > 1 ? 's' : ''}.` });
+    } catch (e) {
+      setNotice({ tone: 'error', text: (e as Error).message });
+    }
+  };
 
   const pick = (next: Mode) => {
     setMode(next);
@@ -69,7 +96,23 @@ export default function ProductDetails() {
             <Text style={styles.name}>{product.name}</Text>
             <Muted>{product.unit}</Muted>
           </View>
+          <IconButton
+            icon="heart"
+            label={favourite ? 'Remove from favourites' : 'Save to favourites'}
+            onPress={toggleFavourite}
+            tint={favourite ? pastels.rose : colors.white}
+            color={favourite ? colors.coral : colors.muted}
+          />
+        </View>
+
+        <View style={styles.priceRow}>
           <Price paise={product.pricePaise} size={30} />
+          <View style={styles.rating}>
+            <Icon name="star" size={16} color={colors.sunDeep} />
+            <Text style={styles.ratingText}>
+              {rating?.average != null ? `${rating.average.toFixed(1)} · ${rating.count} rating${rating.count > 1 ? 's' : ''}` : 'No ratings yet'}
+            </Text>
+          </View>
         </View>
 
         <View style={styles.delivery}>
@@ -95,6 +138,19 @@ export default function ProductDetails() {
         </View>
 
         {product.description !== '' && <Text style={styles.about}>{product.description}</Text>}
+
+        {canRate && (
+          <View style={styles.rateBox}>
+            <Text style={styles.rateTitle}>{myStars ? 'Your rating' : 'You have had this. How was it?'}</Text>
+            <View style={styles.stars}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Pressable key={n} accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`} onPress={() => rate(n)} disabled={busy} hitSlop={4}>
+                  <Icon name="star" size={30} color={n <= myStars ? colors.sunDeep : '#c9d3e3'} />
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        )}
 
         <View style={styles.segment}>
           {(['subscribe', 'once'] as const).map((m) => (
@@ -160,6 +216,12 @@ const styles = StyleSheet.create({
   hero: { alignItems: 'center', marginTop: -140 },
   halo: { backgroundColor: colors.white, borderRadius: 999, borderWidth: 10, padding: 18, ...shadow },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 4 },
+  priceRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  rating: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: pastels.butter, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },
+  ratingText: { color: colors.ink, fontWeight: '700', fontSize: 13 },
+  rateBox: { backgroundColor: colors.white, borderRadius: 22, padding: 16, gap: 10, alignItems: 'center', ...shadow },
+  rateTitle: { color: colors.ink, fontWeight: '700' },
+  stars: { flexDirection: 'row', gap: 10 },
   name: { fontSize: 24, fontWeight: '800', color: colors.ink },
   delivery: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: pastels.mint, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, alignSelf: 'flex-start' },
   deliveryText: { color: colors.ink, fontSize: 13, fontWeight: '600' },

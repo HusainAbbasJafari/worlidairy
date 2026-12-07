@@ -28,6 +28,8 @@ const icons = {
   leaf: { ios: 'leaf.fill', android: 'eco', web: 'eco' },
   sun: { ios: 'sunrise.fill', android: 'wb_twilight', web: 'wb_twilight' },
   bag: { ios: 'bag.fill', android: 'shopping_bag', web: 'shopping_bag' },
+  heart: { ios: 'heart.fill', android: 'favorite', web: 'favorite' },
+  star: { ios: 'star.fill', android: 'star', web: 'star' },
 } satisfies Record<string, SymbolViewProps['name']>;
 
 export type IconName = keyof typeof icons;

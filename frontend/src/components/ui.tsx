@@ -87,10 +87,22 @@ export function Button({
 }
 
 /** A round icon button, like the back and cart buttons in the header. */
-export function IconButton({ icon, onPress, label, tint = colors.white }: { icon: IconName; onPress: () => void; label: string; tint?: string }) {
+export function IconButton({
+  icon,
+  onPress,
+  label,
+  tint = colors.white,
+  color = colors.ink,
+}: {
+  icon: IconName;
+  onPress: () => void;
+  label: string;
+  tint?: string;
+  color?: string;
+}) {
   return (
     <Pressable onPress={onPress} accessibilityLabel={label} style={({ pressed }) => [styles.iconButton, { backgroundColor: tint }, pressed && styles.pressed]}>
-      <Icon name={icon} size={22} />
+      <Icon name={icon} size={22} color={color} />
     </Pressable>
   );
 }
