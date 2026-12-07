@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAdmin, useAdminSend } from '@/admin/api';
 import { useAuth } from '@/auth';
+import { AccountCard } from '@/components/AccountCard';
 import { Header } from '@/components/Header';
 import { Button, Card, Loading, Muted, Notice, Screen, Title } from '@/components/ui';
 import { formatClock } from '@/format';
@@ -77,6 +78,7 @@ export default function AdminSettings() {
         <Notice tone="info">Both times are India time (IST) and are checked on the server, whatever the time zone of a phone.</Notice>
         {message && <Notice tone={message.ok ? 'success' : 'error'}>{message.text}</Notice>}
         <Button title={busy ? 'Saving…' : 'Save times'} disabled={busy} onPress={save} />
+        <AccountCard />
         <Button title="Sign out" icon="logout" variant="secondary" onPress={signOut} />
       </Screen>
     </KeyboardAvoidingView>
