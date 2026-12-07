@@ -1,12 +1,15 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { Icon, type IconName } from '@/components/Icon';
 import { productImages } from '@/images';
-import { colors } from '@/theme';
+import { colors, pastels, shadow } from '@/theme';
 
-export function Screen({ children }: { children: ReactNode }) {
+/** A scrolling page. `header` spans the full width above the padded content. */
+export function Screen({ children, header }: { children: ReactNode; header?: ReactNode }) {
   return (
-    <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
-      {children}
+    <ScrollView style={styles.page} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      {header}
+      <View style={styles.screen}>{children}</View>
     </ScrollView>
   );
 }
@@ -16,11 +19,12 @@ export function Loading({ error, onRetry }: { error?: string; onRetry?: () => vo
     <View style={styles.center}>
       {error ? (
         <>
+          <Icon name="error" size={36} color={colors.coral} />
           <Text style={styles.errorText}>{error}</Text>
           {onRetry && <Button title="Try again" onPress={onRetry} variant="secondary" />}
         </>
       ) : (
-        <ActivityIndicator size="large" color={colors.navy} />
+        <ActivityIndicator size="large" color={colors.sunDeep} />
       )}
     </View>
   );
@@ -38,6 +42,20 @@ export function Muted({ children }: { children: ReactNode }) {
   return <Text style={styles.muted}>{children}</Text>;
 }
 
+/** A section title with an optional link on the right, like "See all". */
+export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {action && (
+        <Pressable onPress={onAction} hitSlop={8}>
+          <Text style={styles.sectionAction}>{action}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 type Variant = 'primary' | 'secondary' | 'danger';
 
 export function Button({
@@ -46,50 +64,76 @@ export function Button({
   variant = 'primary',
   disabled,
   small,
+  icon,
 }: {
   title: string;
   onPress: () => void;
   variant?: Variant;
   disabled?: boolean;
   small?: boolean;
+  icon?: IconName;
 }) {
+  const textColor = variant === 'danger' ? colors.danger : colors.ink;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={[styles.button, styles[variant], small && styles.small, disabled && styles.disabled]}
+      style={({ pressed }) => [styles.button, styles[variant], small && styles.small, pressed && styles.pressed, disabled && styles.disabled]}
     >
-      <Text style={[styles.buttonText, variant !== 'primary' && styles[`${variant}Text`]]}>{title}</Text>
+      {icon && <Icon name={icon} size={small ? 16 : 20} color={textColor} />}
+      <Text style={[styles.buttonText, small && styles.smallText, { color: textColor }]}>{title}</Text>
+    </Pressable>
+  );
+}
+
+/** A round icon button, like the back and cart buttons in the header. */
+export function IconButton({ icon, onPress, label, tint = colors.white }: { icon: IconName; onPress: () => void; label: string; tint?: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityLabel={label} style={({ pressed }) => [styles.iconButton, { backgroundColor: tint }, pressed && styles.pressed]}>
+      <Icon name={icon} size={22} />
     </Pressable>
   );
 }
 
 const tones = {
-  info: { backgroundColor: '#e8ecf9', borderColor: '#b9c3ea' },
-  warning: { backgroundColor: '#fff3dc', borderColor: colors.gold },
-  success: { backgroundColor: '#e3f4ea', borderColor: '#9ed3b3' },
-  error: { backgroundColor: '#fbe6e2', borderColor: '#eba99d' },
-};
+  info: { backgroundColor: pastels.sky, icon: 'info', color: '#2b7bd6' },
+  warning: { backgroundColor: pastels.butter, icon: 'lock', color: '#b07d00' },
+  success: { backgroundColor: pastels.mint, icon: 'check', color: colors.mint },
+  error: { backgroundColor: pastels.rose, icon: 'error', color: colors.danger },
+} as const;
 
 export type Tone = keyof typeof tones;
 
 export function Notice({ tone, children }: { tone: Tone; children: ReactNode }) {
+  const look = tones[tone];
   return (
-    <View style={[styles.notice, tones[tone]]}>
+    <View style={[styles.notice, { backgroundColor: look.backgroundColor }]}>
+      <Icon name={look.icon} size={20} color={look.color} />
       <Text style={styles.noticeText}>{children}</Text>
     </View>
   );
 }
 
-export function Stepper({ value, onChange, min = 1, max = 20 }: { value: number; onChange: (v: number) => void; min?: number; max?: number }) {
+/** A pill-shaped − n + control. */
+export function Stepper({ value, onChange, min = 1, max = 20, disabled }: { value: number; onChange: (v: number) => void; min?: number; max?: number; disabled?: boolean }) {
   return (
     <View style={styles.stepper}>
-      <Pressable style={styles.stepButton} onPress={() => onChange(Math.max(min, value - 1))} disabled={value <= min}>
-        <Text style={styles.stepText}>−</Text>
+      <Pressable
+        accessibilityLabel="Less"
+        style={styles.stepButton}
+        onPress={() => onChange(Math.max(min, value - 1))}
+        disabled={disabled || value <= min}
+      >
+        <Icon name="minus" size={18} color={value <= min ? colors.muted : colors.ink} />
       </Pressable>
       <Text style={styles.stepValue}>{value}</Text>
-      <Pressable style={styles.stepButton} onPress={() => onChange(Math.min(max, value + 1))} disabled={value >= max}>
-        <Text style={styles.stepText}>+</Text>
+      <Pressable
+        accessibilityLabel="More"
+        style={[styles.stepButton, styles.stepPlus]}
+        onPress={() => onChange(Math.min(max, value + 1))}
+        disabled={disabled || value >= max}
+      >
+        <Icon name="plus" size={18} />
       </Pressable>
     </View>
   );
@@ -113,34 +157,74 @@ export function ChipRow({ children }: { children: ReactNode }) {
 
 export function ProductImage({ name, size = 56 }: { name: string | null; size?: number }) {
   const source = productImages[(name ?? 'milk') as keyof typeof productImages] ?? productImages.milk;
-  return <Image source={source} style={{ width: size, height: size, borderRadius: 10, backgroundColor: colors.white }} resizeMode="cover" />;
+  return <Image source={source} style={{ width: size, height: size, borderRadius: size / 4, backgroundColor: colors.white }} resizeMode="contain" />;
+}
+
+/** "₹60" in large type, with paise (if any) and a unit in small type: ₹60.50 /day */
+export function Price({ paise, suffix, size = 22 }: { paise: number; suffix?: string; size?: number }) {
+  const rupees = Math.floor(paise / 100).toLocaleString('en-IN');
+  const rest = paise % 100;
+  return (
+    <Text style={[styles.price, { fontSize: size }]}>
+      <Text style={[styles.priceSmall, { fontSize: size * 0.6 }]}>₹</Text>
+      {rupees}
+      {rest > 0 && <Text style={[styles.priceSmall, { fontSize: size * 0.6 }]}>.{String(rest).padStart(2, '0')}</Text>}
+      {suffix && <Text style={styles.priceSuffix}> {suffix}</Text>}
+    </Text>
+  );
 }
 
 const styles = StyleSheet.create({
-  screen: { padding: 16, gap: 14, width: '100%', maxWidth: 560, alignSelf: 'center', paddingBottom: 40 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
-  card: { backgroundColor: colors.white, borderRadius: 16, padding: 16, gap: 10, borderWidth: 1, borderColor: colors.border },
-  title: { fontSize: 18, fontWeight: '700', color: colors.navy },
-  muted: { color: colors.muted },
-  errorText: { color: colors.danger, textAlign: 'center' },
-  button: { borderRadius: 12, paddingVertical: 14, paddingHorizontal: 18, alignItems: 'center', borderWidth: 1.5, borderColor: colors.navy },
-  small: { paddingVertical: 8, paddingHorizontal: 14 },
-  primary: { backgroundColor: colors.navy },
-  secondary: { backgroundColor: colors.white },
-  danger: { backgroundColor: colors.white, borderColor: colors.danger },
-  disabled: { opacity: 0.5 },
-  buttonText: { color: colors.white, fontWeight: '600', fontSize: 15 },
-  secondaryText: { color: colors.navy },
-  dangerText: { color: colors.danger },
-  notice: { borderWidth: 1, borderRadius: 12, padding: 12 },
-  noticeText: { color: colors.text, lineHeight: 20 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
-  stepButton: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
-  stepText: { fontSize: 22, color: colors.navy, lineHeight: 24 },
-  stepValue: { minWidth: 44, textAlign: 'center', fontSize: 20, fontWeight: '700', color: colors.text },
+  page: { flex: 1, backgroundColor: colors.page },
+  scroll: { paddingBottom: 32 },
+  screen: { padding: 16, gap: 14, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: colors.page },
+  card: { backgroundColor: colors.white, borderRadius: 22, padding: 16, gap: 10, ...shadow },
+  title: { fontSize: 18, fontWeight: '800', color: colors.ink },
+  muted: { color: colors.muted, lineHeight: 20 },
+  errorText: { color: colors.ink, textAlign: 'center' },
+  section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
+  sectionTitle: { fontSize: 19, fontWeight: '800', color: colors.ink },
+  sectionAction: { color: colors.coral, fontWeight: '700' },
+  button: {
+    flexDirection: 'row',
+    gap: 8,
+    borderRadius: 999,
+    minHeight: 52,
+    paddingHorizontal: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  small: { minHeight: 38, paddingHorizontal: 16 },
+  primary: { backgroundColor: colors.sun },
+  secondary: { backgroundColor: colors.white, borderWidth: 1.5, borderColor: colors.line },
+  danger: { backgroundColor: pastels.rose },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
+  disabled: { opacity: 0.45 },
+  buttonText: { fontWeight: '700', fontSize: 16 },
+  smallText: { fontSize: 14 },
+  iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', ...shadow },
+  notice: { flexDirection: 'row', gap: 10, borderRadius: 16, padding: 14, alignItems: 'flex-start' },
+  noticeText: { flex: 1, color: colors.ink, lineHeight: 20 },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: colors.white,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    padding: 4,
+  },
+  stepButton: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  stepPlus: { backgroundColor: colors.sun },
+  stepValue: { minWidth: 40, textAlign: 'center', fontSize: 18, fontWeight: '800', color: colors.ink },
   chipRow: { gap: 8, paddingVertical: 2 },
-  chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white },
-  chipSelected: { backgroundColor: colors.navy, borderColor: colors.navy },
-  chipText: { color: colors.text },
-  chipTextSelected: { color: colors.white, fontWeight: '600' },
+  chip: { paddingVertical: 9, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.white },
+  chipSelected: { backgroundColor: colors.sun, borderColor: colors.sun },
+  chipText: { color: colors.ink },
+  chipTextSelected: { fontWeight: '700' },
+  price: { fontWeight: '800', color: colors.ink },
+  priceSmall: { fontWeight: '700' },
+  priceSuffix: { fontSize: 13, fontWeight: '500', color: colors.muted },
 });
