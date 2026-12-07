@@ -15,12 +15,18 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, options: { token?: string; body?: object } = {}): Promise<T> {
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+export async function api<T>(
+  path: string,
+  options: { token?: string; body?: object; method?: Method } = {},
+): Promise<T> {
   const { token, body } = options;
+  const method = options.method ?? (body ? 'POST' : 'GET');
   let response: Response;
   try {
     response = await fetch(API_URL + path, {
-      method: body ? 'POST' : 'GET',
+      method,
       headers: {
         ...(body && { 'Content-Type': 'application/json' }),
         ...(token && { Authorization: `Bearer ${token}` }),

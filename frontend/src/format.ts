@@ -1,0 +1,25 @@
+// Dates arrive from the server as IST calendar days, "YYYY-MM-DD".
+// They are formatted as UTC so the phone's own time zone cannot shift them by a day.
+const dayFormat = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+export const formatDay = (date: string) => dayFormat.format(new Date(date));
+
+export const addDays = (date: string, days: number) =>
+  new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
+
+export const formatRupees = (paise: number) =>
+  `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+
+/** "20:00" -> "8:00 PM" */
+export function formatClock(time: string) {
+  const [hours = 0, minutes = 0] = time.split(':').map(Number);
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`;
+}
+
+export const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+export function frequencyLabel(frequency: string, weekdays: number[]) {
+  if (frequency === 'DAILY') return 'Every day';
+  if (frequency === 'ALTERNATE') return 'Alternate days';
+  return [1, 2, 3, 4, 5, 6, 0].filter((d) => weekdays.includes(d)).map((d) => WEEKDAY_NAMES[d]).join(', ');
+}
