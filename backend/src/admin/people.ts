@@ -31,6 +31,7 @@ function describeCustomer(c: CustomerRow, from: string) {
     id: c.userId,
     name: c.user.name,
     phone: c.user.phone,
+    email: c.user.email,
     address: c.address,
     instructions: c.instructions,
     walletBalancePaise: c.walletBalancePaise,
@@ -60,13 +61,13 @@ async function nextEditableDate() {
   return firstEditableDate(new Date(), cutoffTime);
 }
 
-// Every customer with their subscriptions, wallet balance and rider. `q` filters by name, phone or address.
+// Every customer with their subscriptions, wallet balance and rider. `q` filters by name, phone, email or address.
 peopleRoutes.get('/admin/customers', adminOnly, async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   const from = await nextEditableDate();
   const customers = await db.customer.findMany({
     where: q
-      ? { OR: [{ user: { name: { contains: q, mode: 'insensitive' } } }, { user: { phone: { contains: q } } }, { address: { contains: q, mode: 'insensitive' } }] }
+      ? { OR: [{ user: { name: { contains: q, mode: 'insensitive' } } }, { user: { phone: { contains: q } } }, { user: { email: { contains: q, mode: 'insensitive' } } }, { address: { contains: q, mode: 'insensitive' } }] }
       : {},
     include: customerInclude(from),
     orderBy: { user: { name: 'asc' } },
@@ -147,7 +148,7 @@ peopleRoutes.get('/admin/riders', adminOnly, async (_req, res) => {
     }),
     db.customer.findMany({ where: { riderId: null }, include: { user: true }, orderBy: { user: { createdAt: 'desc' } } }),
   ]);
-  const stop = (c: (typeof unassigned)[number]) => ({ id: c.userId, name: c.user.name, phone: c.user.phone, address: c.address });
+  const stop = (c: (typeof unassigned)[number]) => ({ id: c.userId, name: c.user.name, phone: c.user.phone, email: c.user.email, address: c.address });
   res.json({
     riders: riders.map((r) => ({ id: r.id, name: r.name, phone: r.phone, customers: r.route.map(stop) })),
     unassigned: unassigned.map(stop),
