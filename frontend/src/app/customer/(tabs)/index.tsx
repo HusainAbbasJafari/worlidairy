@@ -1,6 +1,7 @@
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useAuth } from '@/auth';
 import { BannerSlider, type Slide } from '@/components/BannerSlider';
 import { Header } from '@/components/Header';
 import { Icon, type IconName } from '@/components/Icon';
@@ -14,6 +15,7 @@ import { images } from '@/images';
 import { colors, pastels, shadow } from '@/theme';
 
 export default function CustomerHome() {
+  const { session } = useAuth();
   const { home, error, reload } = useCustomerHome();
   const catalogue = useProducts();
   const extras = useExtras(home, reload);
@@ -173,6 +175,14 @@ export default function CustomerHome() {
           <Text style={styles.cardTitle}>Add your delivery address</Text>
           <Muted>We need it before your first delivery.</Muted>
           <Button title="Add address" icon="location" onPress={() => router.push('/customer/profile')} />
+        </Card>
+      )}
+
+      {session && !session.user.phone && (
+        <Card>
+          <Text style={styles.cardTitle}>Add your mobile number</Text>
+          <Muted>Your rider calls it if they cannot find your door. We need it before your first order.</Muted>
+          <Button title="Add number" icon="call" onPress={() => router.push('/customer/profile')} />
         </Card>
       )}
 
