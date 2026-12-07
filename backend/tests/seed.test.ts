@@ -21,6 +21,24 @@ describe('seed data', () => {
     }
   });
 
+  test('ratings are 1 to 5 stars, only for products delivered to that customer', () => {
+    expect(seed.ratings.length).toBeGreaterThan(0);
+    for (const rating of seed.ratings) {
+      expect(rating.stars).toBeGreaterThanOrEqual(1);
+      expect(rating.stars).toBeLessThanOrEqual(5);
+      const delivered = seed.items.some(
+        (item) =>
+          item.productId === rating.productId &&
+          seed.deliveries.some((d) => d.id === item.deliveryId && d.customerId === rating.customerId && d.status === 'DELIVERED'),
+      );
+      expect(delivered).toBe(true);
+    }
+  });
+
+  test('every product has a description', () => {
+    for (const product of products) expect(product.description.length).toBeGreaterThan(20);
+  });
+
   test('the demo consumer has 7 delivered days in a row', () => {
     const past = seed.deliveries.filter((d) => d.customerId === 'cust-01' && d.status === 'DELIVERED');
     expect(past).toHaveLength(7);

@@ -5,14 +5,39 @@ import { addDays, type IsoDate } from '../domain/time.js';
 const day = (date: IsoDate) => new Date(date); // value for a @db.Date column
 const rupees = (amount: number) => amount * 100; // stored as paise
 
+const milk = {
+  description: 'Desi A2 cow milk from our farm, bottled in glass the same morning. Not homogenised, no antibiotics, nothing added.',
+  highlights: ['A2 protein', 'Glass bottle', 'Bottled at dawn'],
+};
+
 export const products = ([
-  { id: 'milk-500', name: 'Desi A2 Milk', unit: '500 ml', pricePaise: rupees(60), imageUrl: 'milk' },
-  { id: 'milk-1l', name: 'Desi A2 Milk', unit: '1 L', pricePaise: rupees(110), imageUrl: 'milk' },
-  { id: 'curd-400', name: 'Curd', unit: '400 g', pricePaise: rupees(60), imageUrl: 'curd' },
-  { id: 'paneer-200', name: 'A2 Buffalo Paneer', unit: '200 g', pricePaise: rupees(150), imageUrl: 'paneer' },
-  { id: 'ghee-400', name: 'A2 Bilona Desi Ghee', unit: '400 ml', pricePaise: rupees(840), imageUrl: 'ghee' },
-  { id: 'butter-200', name: 'A2 Bilona White Butter', unit: '200 g', pricePaise: rupees(150), imageUrl: 'butter' },
-  { id: 'yogurt-100', name: 'Strawberry Protein Yogurt', unit: '100 g', pricePaise: rupees(60), imageUrl: 'yogurt' },
+  { id: 'milk-500', name: 'Desi A2 Milk', unit: '500 ml', pricePaise: rupees(60), imageUrl: 'milk', ...milk },
+  { id: 'milk-1l', name: 'Desi A2 Milk', unit: '1 L', pricePaise: rupees(110), imageUrl: 'milk', ...milk },
+  {
+    id: 'curd-400', name: 'Curd', unit: '400 g', pricePaise: rupees(60), imageUrl: 'curd',
+    description: 'Thick curd set overnight from our A2 milk. Mild, creamy and good with every meal.',
+    highlights: ['Set overnight', 'No thickeners'],
+  },
+  {
+    id: 'paneer-200', name: 'A2 Buffalo Paneer', unit: '200 g', pricePaise: rupees(150), imageUrl: 'paneer',
+    description: 'Soft buffalo-milk paneer, made in small batches so it reaches you fresh.',
+    highlights: ['Made daily', 'High protein'],
+  },
+  {
+    id: 'ghee-400', name: 'A2 Bilona Desi Ghee', unit: '400 ml', pricePaise: rupees(840), imageUrl: 'ghee',
+    description: 'Bilona ghee: churned from curd the traditional way, then slow-cooked for a rich, nutty aroma.',
+    highlights: ['Bilona method', 'Small batch'],
+  },
+  {
+    id: 'butter-200', name: 'A2 Bilona White Butter', unit: '200 g', pricePaise: rupees(150), imageUrl: 'butter',
+    description: 'Unsalted white butter, churned from A2 curd. Spread it, cook with it, or make your own ghee.',
+    highlights: ['Unsalted', 'Hand-churned'],
+  },
+  {
+    id: 'yogurt-100', name: 'Strawberry Protein Yogurt', unit: '100 g', pricePaise: rupees(60), imageUrl: 'yogurt',
+    description: 'Strawberry protein yogurt, a quick and filling snack made with our milk.',
+    highlights: ['High protein', 'Real fruit'],
+  },
 ]).map((product, i) => ({ ...product, sortOrder: i + 1 })); // milk first
 
 export const staff = [
@@ -72,6 +97,7 @@ export function buildSeed(today: IsoDate) {
   const items = [];
   const transactions = [];
   const balances: Record<string, number> = {};
+  const received: Record<string, Set<string>> = {}; // customer id -> products delivered to them
 
   for (const [i, c] of customers.entries()) {
     const sub = subscriptions[i]!;
@@ -116,6 +142,7 @@ export function buildSeed(today: IsoDate) {
       items.push({ deliveryId: id, productId: sub.productId, quantity, unitPricePaise: price });
 
       if (status === 'DELIVERED') {
+        (received[c.id] ??= new Set()).add(sub.productId);
         balance -= price * quantity;
         transactions.push({
           id: `txn-${id}`,
@@ -131,6 +158,12 @@ export function buildSeed(today: IsoDate) {
     }
     balances[c.id] = balance;
   }
+
+  // Two in three customers rated what they received. Only delivered products can be rated.
+  const starsFor = [5, 4, 5, 5, 4, 3, 5, 4];
+  const ratings = customers
+    .filter((_, i) => i % 3 !== 1)
+    .flatMap((c, i) => [...(received[c.id] ?? [])].map((productId) => ({ customerId: c.id, productId, stars: starsFor[i % starsFor.length]! })));
 
   const offers = [
     {
@@ -154,5 +187,5 @@ export function buildSeed(today: IsoDate) {
     },
   ];
 
-  return { customers, subscriptions, deliveries, items, transactions, balances, offers };
+  return { customers, subscriptions, deliveries, items, transactions, balances, offers, ratings };
 }

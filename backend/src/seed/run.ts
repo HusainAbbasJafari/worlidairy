@@ -20,6 +20,8 @@ const customerUsers = [...seed.customers, newCustomer];
 await db.$transaction(
   async (tx) => {
     await tx.riderAction.deleteMany();
+    await tx.productRating.deleteMany();
+    await tx.favourite.deleteMany();
     await tx.milestoneReward.deleteMany();
     await tx.offerRedemption.deleteMany();
     await tx.offer.deleteMany();
@@ -71,12 +73,13 @@ await db.$transaction(
     await tx.deliveryItem.createMany({ data: seed.items });
     await tx.walletTransaction.createMany({ data: seed.transactions });
     await tx.offer.createMany({ data: seed.offers });
+    await tx.productRating.createMany({ data: seed.ratings });
   },
   { maxWait: 20_000, timeout: 120_000 },
 );
 
 console.log(
   `Seeded ${products.length} products, ${customerUsers.length} customers, 2 riders, ` +
-    `${seed.deliveries.length} deliveries, ${seed.transactions.length} wallet entries.`,
+    `${seed.deliveries.length} deliveries, ${seed.transactions.length} wallet entries, ${seed.ratings.length} ratings.`,
 );
 await db.$disconnect();
