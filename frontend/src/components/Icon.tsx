@@ -30,6 +30,11 @@ const icons = {
   bag: { ios: 'bag.fill', android: 'shopping_bag', web: 'shopping_bag' },
   heart: { ios: 'heart.fill', android: 'favorite', web: 'favorite' },
   star: { ios: 'star.fill', android: 'star', web: 'star' },
+  call: { ios: 'phone.fill', android: 'call', web: 'call' },
+  map: { ios: 'map.fill', android: 'map', web: 'map' },
+  sync: { ios: 'arrow.triangle.2.circlepath', android: 'sync', web: 'sync' },
+  offline: { ios: 'wifi.slash', android: 'wifi_off', web: 'wifi_off' },
+  synced: { ios: 'checkmark.icloud', android: 'cloud_done', web: 'cloud_done' },
 } satisfies Record<string, SymbolViewProps['name']>;
 
 export type IconName = keyof typeof icons;

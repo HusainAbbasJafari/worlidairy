@@ -4,6 +4,11 @@ const dayFormat = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'num
 
 export const formatDay = (date: string) => dayFormat.format(new Date(date));
 
+const timeFormat = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+
+/** An instant as an IST clock time, "6:12 am", whatever the phone's time zone. */
+export const formatTimeIst = (instant: string) => timeFormat.format(new Date(instant));
+
 export const addDays = (date: string, days: number) =>
   new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 

@@ -31,7 +31,7 @@ function Screens() {
         <Stack.Screen name="customer" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={role === 'RIDER'}>
-        <Stack.Screen name="rider/index" />
+        <Stack.Screen name="rider" options={{ headerShown: false }} />
       </Stack.Protected>
       <Stack.Protected guard={role === 'ADMIN'}>
         <Stack.Screen name="admin/index" />
