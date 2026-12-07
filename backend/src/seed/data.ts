@@ -5,7 +5,7 @@ import { addDays, type IsoDate } from '../domain/time.js';
 const day = (date: IsoDate) => new Date(date); // value for a @db.Date column
 const rupees = (amount: number) => amount * 100; // stored as paise
 
-export const products = [
+export const products = ([
   { id: 'milk-500', name: 'Desi A2 Milk', unit: '500 ml', pricePaise: rupees(60), imageUrl: 'milk' },
   { id: 'milk-1l', name: 'Desi A2 Milk', unit: '1 L', pricePaise: rupees(110), imageUrl: 'milk' },
   { id: 'curd-400', name: 'Curd', unit: '400 g', pricePaise: rupees(60), imageUrl: 'curd' },
@@ -13,7 +13,7 @@ export const products = [
   { id: 'ghee-400', name: 'A2 Bilona Desi Ghee', unit: '400 ml', pricePaise: rupees(840), imageUrl: 'ghee' },
   { id: 'butter-200', name: 'A2 Bilona White Butter', unit: '200 g', pricePaise: rupees(150), imageUrl: 'butter' },
   { id: 'yogurt-100', name: 'Strawberry Protein Yogurt', unit: '100 g', pricePaise: rupees(60), imageUrl: 'yogurt' },
-];
+]).map((product, i) => ({ ...product, sortOrder: i + 1 })); // milk first
 
 export const staff = [
   { id: 'admin-1', phone: '9000000001', name: 'Dairy Admin', role: 'ADMIN' as const },

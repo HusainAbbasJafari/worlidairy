@@ -52,7 +52,7 @@ export const customerRoutes = Router();
 const customerOnly = requireUser('CUSTOMER');
 
 customerRoutes.get('/products', requireUser(), async (_req, res) => {
-  const products = await db.product.findMany({ where: { active: true }, orderBy: { name: 'asc' } });
+  const products = await db.product.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
   res.json({ products });
 });
 

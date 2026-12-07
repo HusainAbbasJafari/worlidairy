@@ -89,6 +89,7 @@ model Product {
   pricePaise Int
   imageUrl   String?
   active     Boolean @default(true)
+  sortOrder  Int     @default(0) // position in the catalogue, lowest first
 
   subscriptions Subscription[]
   addOns        AddOn[]
