@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '@/auth';
+import { AccountCard, phoneLabel } from '@/components/AccountCard';
 import { Header } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { Button, Card, Chip, Loading, Muted, Notice, Price, Screen, Title } from '@/components/ui';
@@ -53,7 +54,7 @@ export default function Profile() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>{savedName || 'Welcome!'}</Text>
-                <Text style={styles.phone}>+91 {session?.user.phone}</Text>
+                <Text style={styles.phone}>{session?.user.email && !session.user.phone ? session.user.email : phoneLabel(session?.user.phone ?? null)}</Text>
               </View>
             </View>
           </Header>
@@ -105,6 +106,7 @@ export default function Profile() {
 
         {message && <Notice tone={message.ok ? 'success' : 'error'}>{message.text}</Notice>}
         <Button title={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={save} />
+        <AccountCard />
         <Button title="Sign out" icon="logout" variant="secondary" onPress={signOut} />
       </Screen>
     </KeyboardAvoidingView>
