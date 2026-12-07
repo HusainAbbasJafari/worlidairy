@@ -30,7 +30,8 @@ npm start
 
 ## Status
 
-Database, demo data and sign-in are in place. Features, architecture notes and business answers will be
+Done: database, demo data, sign-in, and the customer subscription flow (subscribe, skip, pause,
+change quantity, one-time extras, delivery details). Architecture notes and business answers will be
 added as they are built.
 
 ## Brand assets
