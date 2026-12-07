@@ -68,6 +68,8 @@ export default function Calendar() {
   if (!data) return <Loading error={error} onRetry={load} />;
 
   const current = data.month;
+  // Count from the month last asked for, not the one on screen, so quick taps are not lost while loading.
+  const step = (by: number) => setMonth((asked) => shiftMonth(asked || current, by));
   // Grid rows start on Monday. getUTCDay(): 0 = Sunday.
   const firstWeekday = (new Date(data.days[0]!.date).getUTCDay() + 6) % 7;
   const cells: (Day | null)[] = [...Array(firstWeekday).fill(null), ...data.days];
@@ -78,9 +80,9 @@ export default function Calendar() {
   return (
     <Screen>
       <View style={styles.monthBar}>
-        <Button small variant="secondary" title="‹" onPress={() => setMonth(shiftMonth(current, -1))} />
+        <Button small variant="secondary" title="‹" onPress={() => step(-1)} />
         <Text style={styles.month}>{monthName.format(new Date(`${current}-01`))}</Text>
-        <Button small variant="secondary" title="›" onPress={() => setMonth(shiftMonth(current, 1))} />
+        <Button small variant="secondary" title="›" onPress={() => step(1)} />
       </View>
 
       <Card style={{ gap: 4 }}>
