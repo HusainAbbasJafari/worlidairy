@@ -1,0 +1,81 @@
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Icon } from '@/components/Icon';
+import { Price, ProductImage, Stepper } from '@/components/ui';
+import type { Product } from '@/customer/api';
+import { familyOf } from '@/customer/catalog';
+import { colors, shadow } from '@/theme';
+
+/**
+ * A product tile. "+" adds one as a one-time extra; after that it becomes a − n + control.
+ * Tapping the tile opens the product's page.
+ */
+export function ProductCard({
+  product,
+  extra,
+  onExtra,
+  subscribed,
+  width,
+}: {
+  product: Product;
+  extra: number;
+  onExtra: (quantity: number) => void;
+  subscribed?: boolean;
+  width?: number;
+}) {
+  const family = familyOf(product);
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/customer/product/[id]', params: { id: product.id } })}
+      style={({ pressed }) => [styles.card, width ? { width } : styles.grow, pressed && styles.pressed]}
+    >
+      <View style={[styles.imageWrap, { backgroundColor: family.tint }]}>
+        <ProductImage name={product.imageUrl} size={92} />
+        {subscribed && (
+          <View style={styles.tag}>
+            <Icon name="check" size={12} color={colors.mint} />
+            <Text style={styles.tagText}>Subscribed</Text>
+          </View>
+        )}
+      </View>
+      <Text style={styles.name} numberOfLines={2}>
+        {product.name}
+      </Text>
+      <Text style={styles.unit}>{product.unit}</Text>
+      <Price paise={product.pricePaise} size={20} />
+      {extra === 0 ? (
+        <Pressable accessibilityLabel={`Add ${product.name} once`} style={styles.add} onPress={() => onExtra(1)}>
+          <Icon name="plus" size={20} />
+        </Pressable>
+      ) : (
+        <View style={styles.stepper}>
+          <Stepper value={extra} min={0} onChange={onExtra} />
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: colors.white, borderRadius: 22, padding: 10, gap: 3, ...shadow },
+  grow: { flex: 1 },
+  pressed: { opacity: 0.9 },
+  imageWrap: { borderRadius: 16, alignItems: 'center', paddingVertical: 10, marginBottom: 6 },
+  tag: {
+    position: 'absolute',
+    top: 6,
+    left: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: colors.white,
+    borderRadius: 999,
+    paddingVertical: 3,
+    paddingHorizontal: 7,
+  },
+  tagText: { fontSize: 10, fontWeight: '700', color: colors.ink },
+  name: { fontSize: 14, fontWeight: '700', color: colors.ink, minHeight: 36 },
+  unit: { fontSize: 12, color: colors.muted },
+  add: { marginTop: 8, height: 40, borderRadius: 999, backgroundColor: colors.sun, alignItems: 'center', justifyContent: 'center' },
+  stepper: { marginTop: 8, alignItems: 'center' },
+});

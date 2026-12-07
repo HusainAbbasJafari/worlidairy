@@ -1,102 +1,96 @@
-import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Header } from '@/components/Header';
-import { Button, Card, Loading, Muted, Notice, ProductImage, Screen, Stepper } from '@/components/ui';
-import { useCustomerAction, useCustomerHome, useProducts } from '@/customer/api';
-import { formatDay, formatRupees } from '@/format';
-import { colors } from '@/theme';
+import { Icon } from '@/components/Icon';
+import { Chip, ChipRow, Loading, Muted, Notice, Screen } from '@/components/ui';
+import { useCustomerHome, useExtras, useProducts } from '@/customer/api';
+import { families, type Family } from '@/customer/catalog';
+import { ProductCard } from '@/customer/ProductCard';
+import { formatClock, formatDay } from '@/format';
+import { colors, shadow } from '@/theme';
 
-// Two uses: the catalogue to subscribe from, or (mode=addon) one-time extras for the next changeable day.
-export default function Products() {
-  const { mode } = useLocalSearchParams<{ mode?: string }>();
-  const addOnMode = mode === 'addon';
+export default function Shop() {
   const { home, error, reload } = useCustomerHome();
-  const { run, busy } = useCustomerAction();
-  const [draft, setDraft] = useState<Record<string, number>>({});
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const catalogue = useProducts();
-  const products = catalogue.products;
+  const extras = useExtras(home, reload);
+  const [search, setSearch] = useState('');
+  const [family, setFamily] = useState<Family | null>(null);
 
-  if (!home || !products) {
-    return (
-      <Loading
-        error={error || catalogue.error}
-        onRetry={() => {
-          reload();
-          catalogue.reload();
-        }}
-      />
-    );
+  if (!home || !catalogue.products) {
+    return <Loading error={error || catalogue.error} onRetry={() => (reload(), catalogue.reload())} />;
   }
 
-  const day = home.firstEditableDate;
-  const booked = (productId: string) => home.addOns.find((a) => a.productId === productId && a.date === day)?.quantity ?? 0;
-  const subscribed = (productId: string) => home.subscriptions.find((s) => s.product.id === productId);
-
-  const saveAddOn = async (productId: string, name: string) => {
-    const quantity = draft[productId] ?? booked(productId);
-    try {
-      await run('/customer/addons', 'PUT', { productId, date: day, quantity });
-      setMessage({ ok: true, text: quantity ? `${quantity} × ${name} added for ${formatDay(day)}.` : `${name} removed from ${formatDay(day)}.` });
-      await reload();
-    } catch (e) {
-      setMessage({ ok: false, text: (e as Error).message });
-    }
-  };
+  const words = search.trim().toLowerCase();
+  const shown = catalogue.products.filter(
+    (p) => (!family || p.imageUrl === family) && (!words || `${p.name} ${p.unit}`.toLowerCase().includes(words)),
+  );
+  const subscribed = new Set(home.subscriptions.map((s) => s.product.id));
+  const rows = Array.from({ length: Math.ceil(shown.length / 2) }, (_, i) => shown.slice(i * 2, i * 2 + 2));
 
   return (
-    <Screen header={<Header title={addOnMode ? `Extras for ${formatDay(day)}` : 'Shop'} />}>
-      {addOnMode && (
-        <Notice tone={day === home.tomorrow ? 'info' : 'warning'}>
-          One-time extras are delivered with your order on <Text style={{ fontWeight: '700' }}>{formatDay(day)}</Text>
-          {day === home.tomorrow ? '.' : ', because tomorrow’s order is already locked.'}
-        </Notice>
-      )}
-      {message && <Notice tone={message.ok ? 'success' : 'error'}>{message.text}</Notice>}
+    <Screen
+      header={
+        <Header title="Fresh from the farm">
+          <View style={styles.search}>
+            <Icon name="search" size={20} color={colors.muted} />
+            <TextInput
+              style={styles.searchInput}
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search milk, ghee, paneer…"
+              placeholderTextColor={colors.muted}
+            />
+          </View>
+        </Header>
+      }
+    >
+      <ChipRow>
+        <Chip label="All" selected={!family} onPress={() => setFamily(null)} />
+        {(Object.keys(families) as Family[]).map((f) => (
+          <Chip key={f} label={families[f].label} selected={family === f} onPress={() => setFamily(f)} />
+        ))}
+      </ChipRow>
 
-      {products.map((product) => {
-        const existing = subscribed(product.id);
-        const quantity = draft[product.id] ?? booked(product.id);
-        return (
-          <Card key={product.id}>
-            <View style={styles.row}>
-              <ProductImage name={product.imageUrl} size={72} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.name}>{product.name}</Text>
-                <Muted>{product.unit}</Muted>
-                <Text style={styles.price}>{formatRupees(product.pricePaise)}</Text>
-              </View>
-            </View>
-            {addOnMode ? (
-              <View style={styles.row}>
-                <Stepper value={quantity} min={0} onChange={(v) => setDraft({ ...draft, [product.id]: v })} />
-                <View style={{ flex: 1 }} />
-                <Button
-                  small
-                  title={booked(product.id) ? 'Update' : 'Add'}
-                  disabled={busy || quantity === booked(product.id)}
-                  onPress={() => saveAddOn(product.id, product.name)}
-                />
-              </View>
-            ) : existing ? (
-              <Button
-                variant="secondary"
-                title="Subscribed · Manage"
-                onPress={() => router.push({ pathname: '/customer/subscription', params: { id: existing.id } })}
-              />
-            ) : (
-              <Button title="Subscribe" onPress={() => router.push({ pathname: '/customer/subscribe', params: { productId: product.id } })} />
-            )}
-          </Card>
-        );
-      })}
+      <Muted>
+        Tap <Text style={styles.bold}>+</Text> to add a product once, with your order on {formatDay(extras.day)}. Open a product to
+        subscribe.
+      </Muted>
+      {extras.day !== home.tomorrow && (
+        <Notice tone="warning">Tomorrow's order locked at {formatClock(home.cutoffTime)}, so extras now go with {formatDay(extras.day)}.</Notice>
+      )}
+      {extras.error !== '' && <Notice tone="error">{extras.error}</Notice>}
+
+      {rows.map((row) => (
+        <View key={row[0]!.id} style={styles.row}>
+          {row.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              extra={extras.quantityOf(product.id)}
+              onExtra={(q) => extras.setQuantity(product.id, q)}
+              subscribed={subscribed.has(product.id)}
+            />
+          ))}
+          {row.length === 1 && <View style={{ flex: 1 }} />}
+        </View>
+      ))}
+      {shown.length === 0 && <Muted>Nothing matches "{search}".</Muted>}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { fontSize: 16, fontWeight: '600', color: colors.text },
-  price: { fontSize: 16, fontWeight: '700', color: colors.navy, marginTop: 2 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.white,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    height: 50,
+    ...shadow,
+  },
+  searchInput: { flex: 1, fontSize: 16, color: colors.ink, height: '100%' },
+  row: { flexDirection: 'row', gap: 12 },
+  bold: { fontWeight: '800', color: colors.ink },
 });
