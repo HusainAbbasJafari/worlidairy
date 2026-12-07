@@ -33,6 +33,7 @@ enum NotDeliveredReason {
   GATE_LOCKED
   ADDRESS_NOT_FOUND
   MISSED_WINDOW
+  LOW_BALANCE // the wallet could not cover the order when it locked, so it was never sent out
 }
 
 enum WalletTxnType {
