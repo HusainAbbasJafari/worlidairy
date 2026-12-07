@@ -1,5 +1,7 @@
 import cors from 'cors';
 import express from 'express';
+import { authRoutes } from './auth/routes.js';
+import { errorHandler } from './errors.js';
 
 export function createApp() {
   const app = express();
@@ -9,6 +11,8 @@ export function createApp() {
   app.get('/health', (_req, res) => {
     res.json({ ok: true, serverTime: new Date().toISOString() });
   });
+  app.use(authRoutes);
+  app.use(errorHandler);
 
   return app;
 }
