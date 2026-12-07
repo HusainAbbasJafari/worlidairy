@@ -7,6 +7,7 @@ import { Button, Card, Loading, Muted, Notice, ProductImage, Screen, Stepper, Ti
 import { useCustomerAction, useCustomerHome } from '@/customer/api';
 import { flash } from '@/flash';
 import { addDays, formatClock, formatDay, formatRupees, frequencyLabel } from '@/format';
+import { familyOf } from '@/customer/catalog';
 import { colors } from '@/theme';
 
 export default function ManageSubscription() {
@@ -52,7 +53,9 @@ export default function ManageSubscription() {
     <Screen header={<Header title="Manage subscription" back="/customer" />}>
       <Card>
         <View style={styles.row}>
-          <ProductImage name={sub.product.imageUrl} size={72} />
+          <View style={[styles.thumb, { backgroundColor: familyOf(sub.product).tint }]}>
+            <ProductImage name={sub.product.imageUrl} size={60} />
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>
               {sub.product.name} {sub.product.unit}
@@ -164,7 +167,8 @@ export default function ManageSubscription() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  name: { fontSize: 18, fontWeight: '700', color: colors.text },
-  text: { color: colors.text },
-  label: { fontWeight: '600', color: colors.text, marginTop: 4 },
+  thumb: { borderRadius: 18, padding: 6 },
+  name: { fontSize: 18, fontWeight: '800', color: colors.ink },
+  text: { color: colors.ink },
+  label: { fontWeight: '700', color: colors.ink, marginTop: 4 },
 });

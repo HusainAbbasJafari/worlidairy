@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Header } from '@/components/Header';
 import { DayPicker } from '@/components/DayPicker';
-import { Button, Card, Chip, Loading, Muted, Notice, ProductImage, Screen, Stepper, Title } from '@/components/ui';
+import { Button, Card, Chip, Loading, Muted, Notice, Price, ProductImage, Screen, Stepper, Title } from '@/components/ui';
 import { useCustomerAction, useCustomerHome, useProducts } from '@/customer/api';
 import { flash } from '@/flash';
 import { formatClock, formatDay, formatRupees, frequencyLabel, WEEKDAY_NAMES } from '@/format';
+import { familyOf } from '@/customer/catalog';
 import { colors } from '@/theme';
 
 const frequencies = [
@@ -54,11 +55,13 @@ export default function Subscribe() {
     <Screen header={<Header title="New subscription" back="/customer/products" />}>
       <Card>
         <View style={styles.row}>
-          <ProductImage name={product.imageUrl} size={80} />
+          <View style={[styles.thumb, { backgroundColor: familyOf(product).tint }]}>
+            <ProductImage name={product.imageUrl} size={68} />
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{product.name}</Text>
             <Muted>{product.unit}</Muted>
-            <Text style={styles.price}>{formatRupees(product.pricePaise)} per unit</Text>
+            <Price paise={product.pricePaise} suffix="each" size={20} />
           </View>
         </View>
       </Card>
@@ -114,7 +117,7 @@ export default function Subscribe() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  name: { fontSize: 18, fontWeight: '700', color: colors.text },
-  price: { fontSize: 16, fontWeight: '700', color: colors.navy, marginTop: 4 },
-  summary: { fontSize: 16, fontWeight: '600', color: colors.text },
+  thumb: { borderRadius: 18, padding: 6 },
+  name: { fontSize: 18, fontWeight: '800', color: colors.ink },
+  summary: { fontSize: 16, fontWeight: '700', color: colors.ink },
 });
