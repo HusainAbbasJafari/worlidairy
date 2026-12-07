@@ -31,6 +31,7 @@ const reasons: Record<string, string> = {
   GATE_LOCKED: 'The gate was locked',
   ADDRESS_NOT_FOUND: 'The rider could not find the address',
   MISSED_WINDOW: 'Missed the 7 AM delivery window',
+  LOW_BALANCE: 'Not sent out: your wallet balance was too low',
 };
 
 const monthName = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });

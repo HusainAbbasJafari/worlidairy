@@ -46,6 +46,8 @@ export interface CustomerHome {
   /** The first day that can still be changed: tomorrow before the cutoff, the day after from then on. */
   firstEditableDate: string;
   tomorrowOrder: OrderLine[];
+  /** Set once tomorrow's order has locked. */
+  tomorrowStop: { status: 'PENDING' | 'DELIVERED' | 'NOT_DELIVERED'; reason: string | null } | null;
   editableOrder: OrderLine[];
   subscriptions: Subscription[];
   addOns: { productId: string; quantity: number; date: string; product: Product }[];

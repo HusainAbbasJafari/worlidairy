@@ -153,6 +153,12 @@ export default function CustomerHome() {
         badge={tomorrowLocked ? { icon: 'lock', text: 'Locked' } : { icon: 'clock', text: `Until ${cutoff}` }}
         lines={home.tomorrowOrder}
       />
+      {home.tomorrowStop?.reason === 'LOW_BALANCE' && (
+        <Notice tone="error">
+          Tomorrow's order was not sent out: your wallet balance did not cover it when orders locked at {cutoff}. Recharge to get
+          deliveries again.
+        </Notice>
+      )}
       {tomorrowLocked && (
         <OrderCard title={formatDay(day)} badge={{ icon: 'edit', text: 'Can change' }} lines={home.editableOrder} />
       )}
