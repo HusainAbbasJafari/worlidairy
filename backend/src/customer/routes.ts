@@ -10,6 +10,7 @@ import { quantityOn } from '../domain/schedule.js';
 import { addDays, istDate, type IsoDate } from '../domain/time.js';
 import { HttpError } from '../errors.js';
 import { getSettings } from '../settings.js';
+import { month as monthParam } from './month.js';
 import { scheduleInclude, toSchedule } from './subscriptions.js';
 
 const date = z.string().refine((v) => {
@@ -237,11 +238,7 @@ customerRoutes.put('/customer/addons', customerOnly, async (req, res) => {
 // Every day of one month: delivered, not delivered, skipped, or planned.
 customerRoutes.get('/customer/calendar', customerOnly, async (req, res) => {
   const today = istDate(new Date());
-  const month = z
-    .string()
-    .regex(/^d{4}-(0[1-9]|1[0-2])$/, 'Pick a valid month.')
-    .default(today.slice(0, 7))
-    .parse(req.query.month);
+  const month = monthParam(today.slice(0, 7)).parse(req.query.month);
   const first = `${month}-01`;
   const days: IsoDate[] = [];
   for (let d = first; d.startsWith(month); d = addDays(d, 1)) days.push(d);
