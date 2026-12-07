@@ -1,6 +1,7 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Header } from '@/components/Header';
 import { Button, Card, Loading, Muted, Notice, ProductImage, Screen, Stepper } from '@/components/ui';
 import { useCustomerAction, useCustomerHome, useProducts } from '@/customer/api';
 import { formatDay, formatRupees } from '@/format';
@@ -45,8 +46,7 @@ export default function Products() {
   };
 
   return (
-    <Screen>
-      <Stack.Screen options={{ title: addOnMode ? `Extras for ${formatDay(day)}` : 'Products' }} />
+    <Screen header={<Header title={addOnMode ? `Extras for ${formatDay(day)}` : 'Shop'} />}>
       {addOnMode && (
         <Notice tone={day === home.tomorrow ? 'info' : 'warning'}>
           One-time extras are delivered with your order on <Text style={{ fontWeight: '700' }}>{formatDay(day)}</Text>

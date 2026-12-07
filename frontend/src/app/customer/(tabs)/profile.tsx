@@ -1,9 +1,8 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Header } from '@/components/Header';
 import { Button, Chip, Loading, Muted, Notice, Screen, Title } from '@/components/ui';
 import { useCustomerAction, useCustomerHome } from '@/customer/api';
-import { flash } from '@/flash';
 import { colors } from '@/theme';
 
 const presets = ['Ring the bell', 'Do not ring the bell', 'Leave at the door', 'Hang the bag on the gate', 'Hand to security'];
@@ -14,7 +13,7 @@ export default function Profile() {
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [instructions, setInstructions] = useState('');
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [filled, setFilled] = useState(false);
 
   useEffect(() => {
@@ -31,16 +30,16 @@ export default function Profile() {
   const save = async () => {
     try {
       await run('/customer/profile', 'PUT', { name, address, instructions });
-      flash.set('Delivery details saved.');
-      router.back();
+      setMessage({ ok: true, text: 'Delivery details saved.' });
+      await reload();
     } catch (e) {
-      setMessage((e as Error).message);
+      setMessage({ ok: false, text: (e as Error).message });
     }
   };
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <Screen>
+      <Screen header={<Header title="Delivery details" />}>
         <Text style={styles.label}>Your name</Text>
         <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Full name" placeholderTextColor={colors.muted} />
 
@@ -70,7 +69,7 @@ export default function Profile() {
           maxLength={200}
         />
 
-        {message !== '' && <Notice tone="error">{message}</Notice>}
+        {message && <Notice tone={message.ok ? 'success' : 'error'}>{message.text}</Notice>}
         <Button title={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={save} />
       </Screen>
     </KeyboardAvoidingView>

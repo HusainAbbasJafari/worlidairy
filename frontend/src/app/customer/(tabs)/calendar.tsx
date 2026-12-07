@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '@/api';
 import { useAuth } from '@/auth';
+import { Header } from '@/components/Header';
 import { Button, Card, Loading, Muted, ProductImage, Screen, Title } from '@/components/ui';
 import type { Product } from '@/customer/api';
 import { formatDay, WEEKDAY_NAMES } from '@/format';
@@ -78,7 +79,7 @@ export default function Calendar() {
   const count = (status: Status) => data.days.filter((d) => d.status === status).length;
 
   return (
-    <Screen>
+    <Screen header={<Header title="Delivery calendar" />}>
       <View style={styles.monthBar}>
         <Button small variant="secondary" title="‹" onPress={() => step(-1)} />
         <Text style={styles.month}>{monthName.format(new Date(`${current}-01`))}</Text>

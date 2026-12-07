@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Header } from '@/components/Header';
 import { DayPicker } from '@/components/DayPicker';
 import { Button, Card, Chip, Loading, Muted, Notice, ProductImage, Screen, Stepper, Title } from '@/components/ui';
 import { useCustomerAction, useCustomerHome, useProducts } from '@/customer/api';
@@ -49,7 +50,7 @@ export default function Subscribe() {
   };
 
   return (
-    <Screen>
+    <Screen header={<Header title="New subscription" back="/customer/products" />}>
       <Card>
         <View style={styles.row}>
           <ProductImage name={product.imageUrl} size={80} />

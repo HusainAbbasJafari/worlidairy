@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth';
+import { Header } from '@/components/Header';
 import { Button, Card, Loading, Muted, Notice, ProductImage, Screen, Title, type Tone } from '@/components/ui';
 import { useCustomerAction, useCustomerHome, type OrderLine, type Subscription } from '@/customer/api';
 import { flash } from '@/flash';
@@ -48,7 +49,7 @@ export default function CustomerHome() {
     act(() => run(`/customer/pauses/${pauseId}`, 'DELETE'), `${sub.product.name} will be delivered on ${formatDay(day)}.`);
 
   return (
-    <Screen>
+    <Screen header={<Header title="Worli Dairy" />}>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={styles.hello}>Hello, {home.profile.name.split(' ')[0]}</Text>
