@@ -80,20 +80,50 @@ model Customer {
   payments      PaymentOrder[]
   redemptions   OfferRedemption[]
   rewards       MilestoneReward[]
+  favourites    Favourite[]
+  ratings       ProductRating[]
 }
 
 model Product {
-  id         String  @id @default(cuid())
-  name       String
-  unit       String
-  pricePaise Int
-  imageUrl   String?
-  active     Boolean @default(true)
-  sortOrder  Int     @default(0) // position in the catalogue, lowest first
+  id          String   @id @default(cuid())
+  name        String
+  unit        String
+  pricePaise  Int
+  imageUrl    String?
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0) // position in the catalogue, lowest first
+  description String   @default("")
+  highlights  String[] @default([]) // short selling points shown as tags
 
   subscriptions Subscription[]
   addOns        AddOn[]
   deliveryItems DeliveryItem[]
+  favourites    Favourite[]
+  ratings       ProductRating[]
+}
+
+// A product the customer saved with the heart button.
+model Favourite {
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [userId])
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@id([customerId, productId])
+}
+
+// One rating per customer per product, allowed only after it was delivered to them.
+model ProductRating {
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [userId])
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id])
+  stars      Int // 1 to 5
+  updatedAt  DateTime @updatedAt
+
+  @@id([customerId, productId])
+  @@index([productId])
 }
 
 model Subscription {
