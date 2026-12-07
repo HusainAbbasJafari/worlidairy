@@ -23,6 +23,8 @@ interface Auth {
   loading: boolean;
   signIn: (session: Session) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Saves a newer copy of the signed-in user, after they add a phone, email or password. */
+  updateUser: (user: User) => Promise<void>;
 }
 
 const KEY = 'session';
@@ -42,23 +44,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
   };
 
+  const updateUser = async (user: User) => {
+    const saved = await storage.get(KEY);
+    if (!saved) return;
+    const next = { ...(JSON.parse(saved) as Session), user };
+    await storage.set(KEY, JSON.stringify(next));
+    setSession(next);
+  };
+
   useEffect(() => {
     (async () => {
       const saved = await storage.get(KEY);
       if (saved) {
         const stored = JSON.parse(saved) as Session;
         setSession(stored);
-        // Check the token in the background. Only a refusal signs the user out:
-        // with no network (a rider on the road) the saved session stays.
-        api('/me', { token: stored.token }).catch((error) => {
-          if (error instanceof ApiError && error.status === 401) signOut();
-        });
+        // Check the token in the background and pick up any change to the account.
+        // Only a refusal signs the user out: with no network (a rider on the road) the saved session stays.
+        api<{ user: User }>('/me', { token: stored.token })
+          .then(({ user }) => updateUser(user))
+          .catch((error) => {
+            if (error instanceof ApiError && error.status === 401) signOut();
+          });
       }
       setLoading(false);
     })();
   }, []);
 
-  return <AuthContext value={{ session, loading, signIn, signOut }}>{children}</AuthContext>;
+  return <AuthContext value={{ session, loading, signIn, signOut, updateUser }}>{children}</AuthContext>;
 }
 
 export function useAuth(): Auth {
