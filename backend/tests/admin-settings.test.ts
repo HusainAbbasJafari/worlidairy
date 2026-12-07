@@ -25,7 +25,9 @@ beforeAll(async () => {
   url = `http://localhost:${(server.address() as AddressInfo).port}`;
 });
 afterAll(() => server.close());
-beforeEach(() => saveSettings.mockClear());
+beforeEach(() => {
+  saveSettings.mockClear();
+});
 
 const put = (userId: string, body: object) =>
   fetch(`${url}/admin/settings`, {
