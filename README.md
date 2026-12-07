@@ -38,3 +38,28 @@ added as they are built.
 This is a take-home prototype. The logo and product photos in `frontend/assets/brand/` belong to
 Worli Dairy and were taken from worlidairy.com. The rider, route-complete, curd and butter
 illustrations were drawn for this app.
+
+## Demo data
+
+```bash
+cd backend
+npm run db:seed              # on an empty database
+npm run db:seed -- --reset   # DELETES everything and seeds again, with today's routes
+```
+
+All names, phone numbers and addresses are made up.
+
+| Account | Phone |
+| --- | --- |
+| Admin | 9000000001 |
+| Rider 1 / Rider 2 | 9000000011 / 9000000012 |
+| Consumer with history | 9000000101 |
+| Consumer with low balance | 9000000102 |
+| New consumer, no subscription | 9000000200 |
+
+Sign-in is not built yet.
+
+## Assumptions
+
+- Prices from worlidairy.com: milk ₹60, ghee 400 ml ₹840, paneer 200 g ₹150, butter ₹150.
+- Assumed: the ₹60 milk is 500 ml, butter is 200 g; 1 L milk ₹110, curd ₹60 and yogurt ₹60.
