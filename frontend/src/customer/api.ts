@@ -41,6 +41,8 @@ export interface Subscription {
 export interface CustomerHome {
   profile: { name: string; address: string; instructions: string };
   walletBalancePaise: number;
+  /** How many coming delivery days the balance pays for; `low` when fewer than 2. */
+  walletCoverage: { daysCovered: number; runsOutOn: string | null; low: boolean };
   cutoffTime: string;
   tomorrow: string;
   /** The first day that can still be changed: tomorrow before the cutoff, the day after from then on. */

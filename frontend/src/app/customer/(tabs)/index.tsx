@@ -96,10 +96,10 @@ export default function CustomerHome() {
                 </Text>
               </View>
             </Pressable>
-            <View style={styles.wallet}>
-              <Icon name="wallet" size={18} color={colors.mint} />
+            <Pressable style={styles.wallet} onPress={() => router.push('/customer/wallet')} accessibilityLabel="Wallet">
+              <Icon name="wallet" size={18} color={home.walletCoverage.low ? colors.coral : colors.mint} />
               <Price paise={home.walletBalancePaise} size={16} />
-            </View>
+            </Pressable>
           </View>
           <View>
             <Text style={styles.hello}>{isNew ? 'Welcome!' : `Hello, ${home.profile.name.split(' ')[0]}`}</Text>
@@ -159,6 +159,15 @@ export default function CustomerHome() {
           deliveries again.
         </Notice>
       )}
+      {home.walletCoverage.low && home.tomorrowStop?.reason !== 'LOW_BALANCE' && (
+        <Notice tone="warning">
+          {home.walletCoverage.daysCovered === 0
+            ? `Your balance does not cover your next delivery on ${formatDay(home.walletCoverage.runsOutOn!)}.`
+            : 'Your balance covers only 1 more delivery day.'}{' '}
+          Orders the wallet cannot pay for are not sent out.
+        </Notice>
+      )}
+      {home.walletCoverage.low && <Button title="Recharge wallet" icon="wallet" onPress={() => router.push('/customer/wallet')} />}
       {tomorrowLocked && (
         <OrderCard title={formatDay(day)} badge={{ icon: 'edit', text: 'Can change' }} lines={home.editableOrder} />
       )}
