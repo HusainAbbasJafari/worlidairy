@@ -1,6 +1,7 @@
 import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BannerSlider, type Slide } from '@/components/BannerSlider';
 import { Header } from '@/components/Header';
 import { Icon, type IconName } from '@/components/Icon';
 import { Button, Card, Loading, Muted, Notice, Price, ProductImage, Screen, SectionHeader, type Tone } from '@/components/ui';
@@ -9,6 +10,7 @@ import { families, familyOf, type Family } from '@/customer/catalog';
 import { ProductCard } from '@/customer/ProductCard';
 import { flash } from '@/flash';
 import { formatClock, formatDay, frequencyLabel } from '@/format';
+import { images } from '@/images';
 import { colors, pastels, shadow } from '@/theme';
 
 export default function CustomerHome() {
@@ -64,6 +66,30 @@ export default function CustomerHome() {
     act(() => run(`/customer/pauses/${pauseId}`, 'DELETE'), `${sub.product.name} will be delivered on ${formatDay(day)}.`);
 
   const firstSub = home.subscriptions[0];
+  const ghee = products.find((p) => p.imageUrl === 'ghee');
+  const slides: Slide[] = [
+    {
+      image: images.bannerFarmMorning,
+      tag: 'Every morning',
+      title: firstSub ? 'Going away? Pause any dates' : 'Start your daily milk',
+      text: firstSub ? 'No charge for paused days.' : 'Fresh A2 milk at your door by 7 AM.',
+      onPress: () => router.push(firstSub ? { pathname: '/customer/subscription', params: { id: firstSub.id } } : '/customer/products'),
+    },
+    {
+      image: images.bannerGhee,
+      tag: 'Made slowly',
+      title: 'Bilona ghee, churned by hand',
+      text: `Add a jar to ${formatDay(day)}.`,
+      onPress: () => (ghee ? openProduct(ghee) : router.push('/customer/products')),
+    },
+    {
+      image: images.bannerGlassBottles,
+      tag: 'Zero plastic',
+      title: 'Glass bottles, collected daily',
+      text: 'Leave the empties out for your rider.',
+      onPress: () => router.push('/customer/products'),
+    },
+  ];
   const banners: { title: string; text: string; tint: string; image: string; href: Href }[] = [
     {
       title: 'Going away?',
@@ -122,6 +148,8 @@ export default function CustomerHome() {
           );
         })}
       </ScrollView>
+
+      <BannerSlider slides={slides} height={170} />
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
