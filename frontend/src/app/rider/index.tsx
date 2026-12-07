@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth';
+import { AccountCard } from '@/components/AccountCard';
 import { Header } from '@/components/Header';
 import { Icon, type IconName } from '@/components/Icon';
 import { Button, Card, Loading, Notice, ProductImage, Screen, SectionHeader } from '@/components/ui';
@@ -119,6 +120,8 @@ export default function RiderRoute() {
           onMark={(type, reason) => rider.mark(stop, type, reason)}
         />
       ))}
+
+      <AccountCard />
 
       <Button title="Sign out" icon="logout" variant="secondary" onPress={signOut} />
     </Screen>
