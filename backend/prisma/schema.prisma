@@ -50,12 +50,17 @@ enum OfferType {
   INTRO_PRICE    // new subscribers pay valuePaise per unit for the first `days` days
 }
 
+// A person can sign in with any of: phone + code, email + code, email + password, or Google.
+// Each one found leads to the same account. Customers need a verified phone before their first order.
 model User {
-  id        String   @id @default(cuid())
-  phone     String   @unique
-  name      String
-  role      Role     @default(CUSTOMER)
-  createdAt DateTime @default(now())
+  id           String   @id @default(cuid())
+  phone        String?  @unique // 10 digits, verified with a code
+  email        String?  @unique // lower case, verified with a code or by Google
+  passwordHash String? // "scrypt$salt$hash"; never the password itself
+  googleId     String?  @unique // Google's id for the account ("sub")
+  name         String
+  role         Role     @default(CUSTOMER)
+  createdAt    DateTime @default(now())
 
   customer Customer?
   route    Customer[] @relation("RiderRoute")
