@@ -147,6 +147,8 @@ export default function CustomerHome() {
         </View>
       </View>
 
+      <Button title="Delivery calendar" variant="secondary" onPress={() => router.push('/customer/calendar')} />
+
       {home.profile.address !== '' && (
         <Card>
           <View style={styles.row}>
