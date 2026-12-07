@@ -30,7 +30,8 @@
           "locationWhenInUsePermission": "Worli Dairy records where a delivery was made, as proof of delivery."
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "@react-native-google-signin/google-signin"
     ],
     "scheme": "worlidairy",
     "experiments": {
