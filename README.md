@@ -16,7 +16,7 @@ Requires Node 22+ and a PostgreSQL connection string (for example a free Neon da
 # Server
 cd backend
 npm install
-cp .env.example .env   # then set DATABASE_URL (or run `neon link`, which writes .env.local)
+cp .env.example .env   # set DATABASE_URL (or run `neon link`) and JWT_SECRET
 npm run db:generate
 npx prisma migrate deploy   # creates the tables
 npm run dev            # http://localhost:4000/health
@@ -24,13 +24,13 @@ npm run dev            # http://localhost:4000/health
 # App
 cd frontend
 npm install
-cp .env.example .env   # then set EXPO_PUBLIC_API_URL
+# A phone on the same Wi-Fi finds the server by itself; set EXPO_PUBLIC_API_URL only for a hosted server.
 npm start
 ```
 
 ## Status
 
-Project skeleton only. Features, architecture notes, assumptions and business answers will be
+Database, demo data and sign-in are in place. Features, architecture notes and business answers will be
 added as they are built.
 
 ## Brand assets
@@ -57,7 +57,8 @@ All names, phone numbers and addresses are made up.
 | Consumer with low balance | 9000000102 |
 | New consumer, no subscription | 9000000200 |
 
-Sign-in is not built yet.
+Sign in with any of these numbers and the OTP **123456**. No SMS is sent; the code is fixed for
+everyone. An unknown number creates a new customer account.
 
 ## Assumptions
 
