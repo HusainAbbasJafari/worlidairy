@@ -29,7 +29,8 @@
         {
           "locationWhenInUsePermission": "Worli Dairy records where a delivery was made, as proof of delivery."
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "scheme": "worlidairy",
     "experiments": {
