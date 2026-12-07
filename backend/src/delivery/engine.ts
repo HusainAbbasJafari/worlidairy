@@ -41,35 +41,7 @@ export async function ensureDeliveryDays(now = new Date()) {
 async function lockOrders(date: IsoDate, today: IsoDate, now: Date) {
   const day = toDb(date);
   const existing = await db.delivery.findMany({ where: { date: day }, select: { customerId: true } });
-  const [customers, products, unpaid] = await Promise.all([
-    db.customer.findMany({
-      where: { userId: { notIn: existing.map((d) => d.customerId) } },
-      include: {
-        subscriptions: { where: { startDate: { lte: day }, OR: [{ endDate: null }, { endDate: { gte: day } }] }, include: scheduleInclude },
-        addOns: { where: { date: day } },
-      },
-    }),
-    db.product.findMany({ select: { id: true, pricePaise: true } }),
-    // Stops locked for earlier days but not charged yet: the wallet has to cover those too.
-    db.delivery.findMany({ where: { status: 'PENDING', date: { gte: toDb(today), lt: day } }, include: { items: true } }),
-  ]);
-
-  const owed = new Map<string, number>();
-  for (const d of unpaid) {
-    owed.set(d.customerId, (owed.get(d.customerId) ?? 0) + d.items.reduce((sum, i) => sum + i.quantity * i.unitPricePaise, 0));
-  }
-  const stops = planStops(
-    date,
-    customers.map((c) => ({
-      id: c.userId,
-      riderId: c.riderId,
-      routeOrder: c.routeOrder,
-      availablePaise: c.walletBalancePaise - (owed.get(c.userId) ?? 0),
-      subscriptions: c.subscriptions.map(toSchedule),
-      addOns: c.addOns.map((a) => ({ productId: a.productId, quantity: a.quantity, date })),
-    })),
-    new Map(products.map((p) => [p.id, p.pricePaise])),
-  );
+  const stops = await planDay(date, today, existing.map((d) => d.customerId));
   if (stops.length === 0) return;
 
   // Fixed ids, so two requests doing this at once cannot create a stop or an item twice.
@@ -96,6 +68,43 @@ async function lockOrders(date: IsoDate, today: IsoDate, now: Date) {
         .flatMap((s) => s.items.map((item) => ({ id: `${stopId(s.customerId)}-${item.productId}`, deliveryId: stopId(s.customerId), ...item }))),
     });
   }, LONG_TRANSACTION);
+}
+
+/**
+ * The stops `date` would get if its orders locked now, for every customer with an order except `skip`.
+ * Locking uses this, and so does the demand sheet before the cutoff, so the two always agree.
+ */
+export async function planDay(date: IsoDate, today: IsoDate, skip: string[] = []) {
+  const day = toDb(date);
+  const [customers, products, unpaid] = await Promise.all([
+    db.customer.findMany({
+      where: { userId: { notIn: skip } },
+      include: {
+        subscriptions: { where: { startDate: { lte: day }, OR: [{ endDate: null }, { endDate: { gte: day } }] }, include: scheduleInclude },
+        addOns: { where: { date: day } },
+      },
+    }),
+    db.product.findMany({ select: { id: true, pricePaise: true } }),
+    // Stops locked for earlier days but not charged yet: the wallet has to cover those too.
+    db.delivery.findMany({ where: { status: 'PENDING', date: { gte: toDb(today), lt: day } }, include: { items: true } }),
+  ]);
+
+  const owed = new Map<string, number>();
+  for (const d of unpaid) {
+    owed.set(d.customerId, (owed.get(d.customerId) ?? 0) + d.items.reduce((sum, i) => sum + i.quantity * i.unitPricePaise, 0));
+  }
+  return planStops(
+    date,
+    customers.map((c) => ({
+      id: c.userId,
+      riderId: c.riderId,
+      routeOrder: c.routeOrder,
+      availablePaise: c.walletBalancePaise - (owed.get(c.userId) ?? 0),
+      subscriptions: c.subscriptions.map(toSchedule),
+      addOns: c.addOns.map((a) => ({ productId: a.productId, quantity: a.quantity, date })),
+    })),
+    new Map(products.map((p) => [p.id, p.pricePaise])),
+  );
 }
 
 export interface RiderActionInput {
