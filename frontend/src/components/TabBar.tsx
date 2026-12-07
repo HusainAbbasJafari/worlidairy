@@ -3,15 +3,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '@/components/Icon';
 import { colors, shadow } from '@/theme';
 
-const tabs: Record<string, { icon: IconName; label: string }> = {
-  index: { icon: 'home', label: 'Home' },
-  products: { icon: 'shop', label: 'Shop' },
-  calendar: { icon: 'calendar', label: 'Deliveries' },
-  profile: { icon: 'person', label: 'Profile' },
-};
+/** Icon and name of each tab, by route name. Routes not listed get no tab. */
+export type TabConfig = Record<string, { icon: IconName; label: string }>;
 
 /** A floating pill. The open tab grows into a yellow pill with its name. */
-export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
+export function TabBar({ tabs, state, navigateToTab, insets }: BottomTabBarProps & { tabs: TabConfig }) {
   return (
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 12) }]}>
       <View style={styles.bar}>

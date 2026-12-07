@@ -35,6 +35,15 @@ const icons = {
   sync: { ios: 'arrow.triangle.2.circlepath', android: 'sync', web: 'sync' },
   offline: { ios: 'wifi.slash', android: 'wifi_off', web: 'wifi_off' },
   synced: { ios: 'checkmark.icloud', android: 'cloud_done', web: 'cloud_done' },
+  settings: { ios: 'gearshape.fill', android: 'settings', web: 'settings' },
+  people: { ios: 'person.2.fill', android: 'group', web: 'group' },
+  chart: { ios: 'chart.bar.fill', android: 'bar_chart', web: 'bar_chart' },
+  box: { ios: 'shippingbox.fill', android: 'inventory_2', web: 'inventory_2' },
+  rider: { ios: 'bicycle', android: 'two_wheeler', web: 'two_wheeler' },
+  tag: { ios: 'tag.fill', android: 'sell', web: 'sell' },
+  up: { ios: 'chevron.up', android: 'keyboard_arrow_up', web: 'keyboard_arrow_up' },
+  down: { ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' },
+  download: { ios: 'square.and.arrow.down', android: 'download', web: 'download' },
 } satisfies Record<string, SymbolViewProps['name']>;
 
 export type IconName = keyof typeof icons;
