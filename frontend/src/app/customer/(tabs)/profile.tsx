@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useAuth } from '@/auth';
 import { Header } from '@/components/Header';
 import { Button, Chip, Loading, Muted, Notice, Screen, Title } from '@/components/ui';
 import { useCustomerAction, useCustomerHome } from '@/customer/api';
@@ -8,6 +9,7 @@ import { colors } from '@/theme';
 const presets = ['Ring the bell', 'Do not ring the bell', 'Leave at the door', 'Hang the bag on the gate', 'Hand to security'];
 
 export default function Profile() {
+  const { signOut } = useAuth();
   const { home, error, reload } = useCustomerHome();
   const { run, busy } = useCustomerAction();
   const [name, setName] = useState('');
@@ -71,6 +73,7 @@ export default function Profile() {
 
         {message && <Notice tone={message.ok ? 'success' : 'error'}>{message.text}</Notice>}
         <Button title={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={save} />
+        <Button title="Sign out" icon="logout" variant="secondary" onPress={signOut} />
       </Screen>
     </KeyboardAvoidingView>
   );

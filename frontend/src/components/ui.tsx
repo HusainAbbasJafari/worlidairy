@@ -155,9 +155,16 @@ export function ChipRow({ children }: { children: ReactNode }) {
   );
 }
 
-export function ProductImage({ name, size = 56 }: { name: string | null; size?: number }) {
+/** `round` fills a circle with the photo instead of fitting the whole photo in a rounded square. */
+export function ProductImage({ name, size = 56, round }: { name: string | null; size?: number; round?: boolean }) {
   const source = productImages[(name ?? 'milk') as keyof typeof productImages] ?? productImages.milk;
-  return <Image source={source} style={{ width: size, height: size, borderRadius: size / 4, backgroundColor: colors.white }} resizeMode="contain" />;
+  return (
+    <Image
+      source={source}
+      style={{ width: size, height: size, borderRadius: round ? size / 2 : size / 4, backgroundColor: colors.white }}
+      resizeMode={round ? 'cover' : 'contain'}
+    />
+  );
 }
 
 /** "₹60" in large type, with paise (if any) and a unit in small type: ₹60.50 /day */

@@ -1,17 +1,20 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useAuth } from '@/auth';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Header } from '@/components/Header';
-import { Button, Card, Loading, Muted, Notice, ProductImage, Screen, Title, type Tone } from '@/components/ui';
-import { useCustomerAction, useCustomerHome, type OrderLine, type Subscription } from '@/customer/api';
+import { Icon, type IconName } from '@/components/Icon';
+import { Button, Card, Loading, Muted, Notice, Price, ProductImage, Screen, SectionHeader, type Tone } from '@/components/ui';
+import { useCustomerAction, useCustomerHome, useExtras, useProducts, type OrderLine, type Product, type Subscription } from '@/customer/api';
+import { families, familyOf, type Family } from '@/customer/catalog';
+import { ProductCard } from '@/customer/ProductCard';
 import { flash } from '@/flash';
-import { formatClock, formatDay, formatRupees, frequencyLabel } from '@/format';
-import { colors } from '@/theme';
+import { formatClock, formatDay, frequencyLabel } from '@/format';
+import { colors, pastels, shadow } from '@/theme';
 
 export default function CustomerHome() {
-  const { signOut } = useAuth();
   const { home, error, reload } = useCustomerHome();
+  const catalogue = useProducts();
+  const extras = useExtras(home, reload);
   const { run, busy } = useCustomerAction();
   const [notice, setNotice] = useState<{ tone: Tone; text: string } | null>(null);
 
@@ -23,11 +26,19 @@ export default function CustomerHome() {
     }, []),
   );
 
-  if (!home) return <Loading error={error} onRetry={reload} />;
+  if (!home || !catalogue.products) {
+    return <Loading error={error || catalogue.error} onRetry={() => (reload(), catalogue.reload())} />;
+  }
 
+  const products = catalogue.products;
+  // New sign-ups have this placeholder name until they fill in their details.
+  const isNew = home.profile.name === 'New Customer';
   const day = home.firstEditableDate;
   const tomorrowLocked = day !== home.tomorrow;
   const cutoff = formatClock(home.cutoffTime);
+  const subscribedIds = new Set(home.subscriptions.map((s) => s.product.id));
+  const suggestions = products.filter((p) => !subscribedIds.has(p.id));
+  const openProduct = (product: Product) => router.push({ pathname: '/customer/product/[id]', params: { id: product.id } });
 
   const act = async (action: () => Promise<unknown>, success: string) => {
     try {
@@ -48,52 +59,105 @@ export default function CustomerHome() {
   const undoSkip = (sub: Subscription, pauseId: string) =>
     act(() => run(`/customer/pauses/${pauseId}`, 'DELETE'), `${sub.product.name} will be delivered on ${formatDay(day)}.`);
 
+  const firstSub = home.subscriptions[0];
+  const banners: { title: string; text: string; tint: string; image: string; href: Href }[] = [
+    {
+      title: 'Going away?',
+      text: 'Pause deliveries for any dates. No charge while paused.',
+      tint: pastels.butter,
+      image: 'milk',
+      href: firstSub ? { pathname: '/customer/subscription', params: { id: firstSub.id } } : '/customer/products',
+    },
+    { title: 'Every drop, tracked', text: 'See past and upcoming deliveries.', tint: pastels.mint, image: 'curd', href: '/customer/calendar' },
+    {
+      title: 'Treat yourself',
+      text: `Add ghee or paneer to ${formatDay(day)}.`,
+      tint: pastels.peach,
+      image: 'ghee',
+      href: '/customer/products',
+    },
+  ];
+
   return (
-    <Screen header={<Header title="Worli Dairy" />}>
-      <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.hello}>Hello, {home.profile.name.split(' ')[0]}</Text>
-          <Muted>Fresh A2 milk at your door, 5–7 AM</Muted>
-        </View>
-        <View style={styles.wallet}>
-          <Text style={styles.walletLabel}>Wallet</Text>
-          <Text style={styles.walletAmount}>{formatRupees(home.walletBalancePaise)}</Text>
-        </View>
-      </View>
+    <Screen
+      header={
+        <Header overlap={58}>
+          <View style={styles.topRow}>
+            <Pressable style={{ flex: 1 }} onPress={() => router.push('/customer/profile')}>
+              <Text style={styles.deliverTo}>Deliver to</Text>
+              <View style={styles.address}>
+                <Icon name="location" size={16} color={colors.coral} />
+                <Text style={styles.addressText} numberOfLines={1}>
+                  {home.profile.address || 'Add your address'}
+                </Text>
+              </View>
+            </Pressable>
+            <View style={styles.wallet}>
+              <Icon name="wallet" size={18} color={colors.mint} />
+              <Price paise={home.walletBalancePaise} size={16} />
+            </View>
+          </View>
+          <View>
+            <Text style={styles.hello}>{isNew ? 'Welcome!' : `Hello, ${home.profile.name.split(' ')[0]}`}</Text>
+            <Text style={styles.tagline}>Fresh A2 milk at your door, 5–7 AM</Text>
+          </View>
+        </Header>
+      }
+    >
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categories} contentContainerStyle={styles.categoryRow}>
+        {(Object.keys(families) as Family[]).map((f) => {
+          const first = products.find((p) => p.imageUrl === f);
+          if (!first) return null;
+          return (
+            <Pressable key={f} style={styles.category} onPress={() => openProduct(first)}>
+              <View style={[styles.categoryCircle, { borderColor: families[f].tint }]}>
+                <ProductImage name={f} size={56} round />
+              </View>
+              <Text style={styles.categoryLabel}>{families[f].label}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
-      {tomorrowLocked ? (
-        <Notice tone="warning">
-          It's past the {cutoff} cutoff, so tomorrow's order ({formatDay(home.tomorrow)}) is locked. Any change you make now
-          applies from <Text style={styles.bold}>{formatDay(day)}</Text>.
-        </Notice>
-      ) : (
-        <Notice tone="info">
-          You can change tomorrow's order ({formatDay(home.tomorrow)}) until <Text style={styles.bold}>{cutoff} tonight</Text>.
-        </Notice>
-      )}
+      <View style={[styles.cutoff, { backgroundColor: tomorrowLocked ? pastels.butter : pastels.sky }]}>
+        <Icon name={tomorrowLocked ? 'lock' : 'clock'} size={18} color={tomorrowLocked ? '#b07d00' : '#2b7bd6'} />
+        <Text style={styles.cutoffText}>
+          {tomorrowLocked ? (
+            <>
+              Tomorrow's order locked at {cutoff}. Changes now apply from <Text style={styles.bold}>{formatDay(day)}</Text>.
+            </>
+          ) : (
+            <>
+              Change tomorrow's order until <Text style={styles.bold}>{cutoff} tonight</Text>.
+            </>
+          )}
+        </Text>
+      </View>
 
       {!home.profile.address && (
         <Card>
-          <Title>Add your delivery address</Title>
+          <Text style={styles.cardTitle}>Add your delivery address</Text>
           <Muted>We need it before your first delivery.</Muted>
-          <Button title="Add address" onPress={() => router.push('/customer/profile')} />
+          <Button title="Add address" icon="location" onPress={() => router.push('/customer/profile')} />
         </Card>
       )}
 
       <OrderCard
         title={`Tomorrow, ${formatDay(home.tomorrow)}`}
-        badge={tomorrowLocked ? 'Locked' : `Change until ${cutoff}`}
+        badge={tomorrowLocked ? { icon: 'lock', text: 'Locked' } : { icon: 'clock', text: `Until ${cutoff}` }}
         lines={home.tomorrowOrder}
       />
-      {tomorrowLocked && <OrderCard title={formatDay(day)} badge="You can still change this" lines={home.editableOrder} />}
+      {tomorrowLocked && (
+        <OrderCard title={formatDay(day)} badge={{ icon: 'edit', text: 'Can change' }} lines={home.editableOrder} />
+      )}
 
-      <Title>My subscriptions</Title>
+      <SectionHeader title="My subscriptions" action="+ Add" onAction={() => router.push('/customer/products')} />
       {home.subscriptions.length === 0 && (
         <Card>
-          <Muted>You have no subscription yet. Choose a product to get fresh milk every morning.</Muted>
-          <Button title="Start a subscription" onPress={() => router.push('/customer/products')} />
+          <Muted>You have no subscription yet. Pick a product to get it fresh every morning.</Muted>
+          <Button title="Start a subscription" icon="shop" onPress={() => router.push('/customer/products')} />
         </Card>
       )}
       {home.subscriptions.map((sub) => {
@@ -102,79 +166,87 @@ export default function CustomerHome() {
         return (
           <Card key={sub.id}>
             <Pressable style={styles.row} onPress={() => router.push({ pathname: '/customer/subscription', params: { id: sub.id } })}>
-              <ProductImage name={sub.product.imageUrl} />
-              <View style={{ flex: 1 }}>
+              <View style={[styles.thumb, { backgroundColor: familyOf(sub.product).tint }]}>
+                <ProductImage name={sub.product.imageUrl} size={48} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.product}>
                   {sub.product.name} {sub.product.unit}
                 </Text>
                 <Muted>
-                  {sub.quantity} × {frequencyLabel(sub.frequency, sub.weekdays)} · {formatRupees(sub.product.pricePaise)} each
+                  {sub.quantity} × {frequencyLabel(sub.frequency, sub.weekdays)}
                 </Muted>
-                {sub.startDate > home.tomorrow && <Muted>Starts {formatDay(sub.startDate)}</Muted>}
+                {sub.startDate > home.tomorrow && <Text style={styles.note}>Starts {formatDay(sub.startDate)}</Text>}
                 {vacation && (
-                  <Text style={styles.paused}>
+                  <Text style={styles.note}>
                     Paused {formatDay(vacation.fromDate)} – {formatDay(vacation.toDate)}
                   </Text>
                 )}
               </View>
-              <Text style={styles.chevron}>›</Text>
+              <Price paise={sub.product.pricePaise * sub.quantity} size={18} />
+              <Icon name="forward" size={20} color={colors.muted} />
             </Pressable>
             {skipPause ? (
               <View style={styles.row}>
-                <Text style={[styles.paused, { flex: 1 }]}>Skipped on {formatDay(day)}</Text>
+                <Text style={[styles.note, { flex: 1 }]}>Skipped on {formatDay(day)}</Text>
                 <Button small variant="secondary" title="Undo" disabled={busy} onPress={() => undoSkip(sub, skipPause.id)} />
               </View>
             ) : (
               sub.quantityOnFirstEditable > 0 && (
-                <Button small variant="secondary" title={`Skip ${formatDay(day)}`} disabled={busy} onPress={() => skip(sub)} />
+                <Button small variant="secondary" icon="pause" title={`Skip ${formatDay(day)}`} disabled={busy} onPress={() => skip(sub)} />
               )
             )}
           </Card>
         );
       })}
 
-      <View style={styles.actions}>
-        {home.subscriptions.length > 0 && (
-          <View style={{ flex: 1 }}>
-            <Button title="Add a product" variant="secondary" onPress={() => router.push('/customer/products')} />
-          </View>
-        )}
-        <View style={{ flex: 1 }}>
-          <Button
-            title={`Extra for ${formatDay(day)}`}
-            variant="secondary"
-            onPress={() => router.push({ pathname: '/customer/products', params: { mode: 'addon' } })}
-          />
-        </View>
-      </View>
-
-      <Button title="Delivery calendar" variant="secondary" onPress={() => router.push('/customer/calendar')} />
-
-      {home.profile.address !== '' && (
-        <Card>
-          <View style={styles.row}>
-            <Title>Delivery details</Title>
-            <View style={{ flex: 1 }} />
-            <Button small variant="secondary" title="Edit" onPress={() => router.push('/customer/profile')} />
-          </View>
-          <Text style={styles.text}>{home.profile.address}</Text>
-          <Muted>{home.profile.instructions || 'No delivery instructions'}</Muted>
-        </Card>
+      {suggestions.length > 0 && (
+        <>
+          <SectionHeader title="You might need" action="See all" onAction={() => router.push('/customer/products')} />
+          <Muted>Tap + to add one to {formatDay(day)}.</Muted>
+          {extras.error !== '' && <Notice tone="error">{extras.error}</Notice>}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.cardRow}>
+            {suggestions.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                width={156}
+                extra={extras.quantityOf(product.id)}
+                onExtra={(q) => extras.setQuantity(product.id, q)}
+              />
+            ))}
+          </ScrollView>
+        </>
       )}
 
-      <Button title="Sign out" variant="secondary" onPress={signOut} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.cardRow}>
+        {banners.map((b) => (
+          <Pressable key={b.title} style={[styles.banner, { backgroundColor: b.tint }]} onPress={() => router.push(b.href)}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={styles.bannerTitle}>{b.title}</Text>
+              <Text style={styles.bannerText}>{b.text}</Text>
+            </View>
+            <ProductImage name={b.image} size={72} />
+          </Pressable>
+        ))}
+      </ScrollView>
     </Screen>
   );
 }
 
-function OrderCard({ title, badge, lines }: { title: string; badge: string; lines: OrderLine[] }) {
+function OrderCard({ title, badge, lines }: { title: string; badge: { icon: IconName; text: string }; lines: OrderLine[] }) {
   const total = lines.reduce((sum, l) => sum + l.quantity * l.product.pricePaise, 0);
   return (
     <Card>
       <View style={styles.row}>
-        <Title>{title}</Title>
-        <View style={{ flex: 1 }} />
-        <Text style={styles.badge}>{badge}</Text>
+        <View style={styles.truck}>
+          <Icon name="truck" size={20} />
+        </View>
+        <Text style={[styles.cardTitle, { flex: 1 }]}>{title}</Text>
+        <View style={styles.badge}>
+          <Icon name={badge.icon} size={14} color={colors.ink} />
+          <Text style={styles.badgeText}>{badge.text}</Text>
+        </View>
       </View>
       {lines.length === 0 ? (
         <Muted>No delivery</Muted>
@@ -183,13 +255,16 @@ function OrderCard({ title, badge, lines }: { title: string; badge: string; line
           {lines.map((line) => (
             <View key={line.productId} style={styles.row}>
               <ProductImage name={line.product.imageUrl} size={40} />
-              <Text style={[styles.text, { flex: 1 }]}>
+              <Text style={styles.lineText}>
                 {line.product.name} {line.product.unit}
               </Text>
               <Text style={styles.bold}>× {line.quantity}</Text>
             </View>
           ))}
-          <Muted>Estimated {formatRupees(total)}, charged only if delivered</Muted>
+          <View style={styles.total}>
+            <Muted>Charged only if delivered</Muted>
+            <Price paise={total} size={18} />
+          </View>
         </>
       )}
     </Card>
@@ -197,17 +272,34 @@ function OrderCard({ title, badge, lines }: { title: string; badge: string; line
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  hello: { fontSize: 24, fontWeight: '700', color: colors.navy },
-  wallet: { backgroundColor: colors.navy, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 14, alignItems: 'flex-end' },
-  walletLabel: { color: colors.gold, fontSize: 12 },
-  walletAmount: { color: colors.white, fontSize: 18, fontWeight: '700' },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  deliverTo: { color: colors.muted, fontSize: 12 },
+  address: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  addressText: { flexShrink: 1, color: colors.ink, fontWeight: '700' },
+  wallet: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.white, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, ...shadow },
+  hello: { fontSize: 28, fontWeight: '800', color: colors.ink },
+  tagline: { color: colors.ink, opacity: 0.7 },
+  categories: { marginTop: -66, marginHorizontal: -16 },
+  categoryRow: { paddingHorizontal: 16, gap: 14 },
+  category: { alignItems: 'center', gap: 6 },
+  categoryCircle: { width: 64, height: 64, borderRadius: 32, borderWidth: 4, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow },
+  categoryLabel: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  cutoff: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14 },
+  cutoffText: { flex: 1, color: colors.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  product: { fontSize: 16, fontWeight: '600', color: colors.text },
-  text: { color: colors.text },
-  bold: { fontWeight: '700', color: colors.text },
-  paused: { color: colors.orange, fontWeight: '600' },
-  chevron: { fontSize: 28, color: colors.muted },
-  badge: { fontSize: 12, color: colors.navy, backgroundColor: '#eef0f8', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, overflow: 'hidden' },
-  actions: { flexDirection: 'row', gap: 10 },
+  cardTitle: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  truck: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.sun, alignItems: 'center', justifyContent: 'center' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: pastels.sky, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
+  badgeText: { fontSize: 12, fontWeight: '700', color: colors.ink },
+  lineText: { flex: 1, color: colors.ink },
+  total: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 },
+  thumb: { borderRadius: 16, padding: 6 },
+  product: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  note: { color: colors.coral, fontWeight: '600' },
+  bold: { fontWeight: '800', color: colors.ink },
+  bleed: { marginHorizontal: -16 },
+  cardRow: { paddingHorizontal: 16, paddingVertical: 6, gap: 12 },
+  banner: { width: 270, borderRadius: 22, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  bannerTitle: { fontSize: 17, fontWeight: '800', color: colors.ink },
+  bannerText: { color: colors.ink, opacity: 0.75, fontSize: 13, lineHeight: 18 },
 });
