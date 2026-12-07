@@ -16,8 +16,9 @@ Requires Node 22+ and a PostgreSQL connection string (for example a free Neon da
 # Server
 cd backend
 npm install
-cp .env.example .env   # then set DATABASE_URL
+cp .env.example .env   # then set DATABASE_URL (or run `neon link`, which writes .env.local)
 npm run db:generate
+npx prisma migrate deploy   # creates the tables
 npm run dev            # http://localhost:4000/health
 
 # App
