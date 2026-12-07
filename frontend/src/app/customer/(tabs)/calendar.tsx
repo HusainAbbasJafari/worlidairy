@@ -3,10 +3,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from '@/api';
 import { useAuth } from '@/auth';
 import { Header } from '@/components/Header';
-import { Button, Card, Loading, Muted, ProductImage, Screen, Title } from '@/components/ui';
+import { Card, IconButton, Loading, Muted, ProductImage, Screen, Title } from '@/components/ui';
 import type { Product } from '@/customer/api';
 import { formatDay, WEEKDAY_NAMES } from '@/format';
-import { colors } from '@/theme';
+import { colors, pastels } from '@/theme';
 
 type Status = 'DELIVERED' | 'NOT_DELIVERED' | 'PENDING' | 'SKIPPED' | 'SCHEDULED' | 'NONE';
 
@@ -18,11 +18,11 @@ interface Day {
 }
 
 const look: Record<Status, { label: string; color: string }> = {
-  DELIVERED: { label: 'Delivered', color: colors.success },
-  NOT_DELIVERED: { label: 'Not delivered', color: colors.danger },
-  PENDING: { label: 'On the way', color: colors.gold },
-  SKIPPED: { label: 'Skipped', color: colors.muted },
-  SCHEDULED: { label: 'Planned', color: colors.navy },
+  DELIVERED: { label: 'Delivered', color: colors.mint },
+  NOT_DELIVERED: { label: 'Not delivered', color: colors.coral },
+  PENDING: { label: 'On the way', color: colors.sunDeep },
+  SKIPPED: { label: 'Skipped', color: '#a3aac2' },
+  SCHEDULED: { label: 'Planned', color: '#5aa9f0' },
   NONE: { label: '', color: 'transparent' },
 };
 
@@ -81,9 +81,24 @@ export default function Calendar() {
   return (
     <Screen header={<Header title="Delivery calendar" />}>
       <View style={styles.monthBar}>
-        <Button small variant="secondary" title="‹" onPress={() => step(-1)} />
+        <IconButton icon="back" label="Previous month" onPress={() => step(-1)} />
         <Text style={styles.month}>{monthName.format(new Date(`${current}-01`))}</Text>
-        <Button small variant="secondary" title="›" onPress={() => step(1)} />
+        <IconButton icon="forward" label="Next month" onPress={() => step(1)} />
+      </View>
+
+      <View style={styles.summary}>
+        {(
+          [
+            ['DELIVERED', pastels.mint],
+            ['NOT_DELIVERED', pastels.peach],
+            ['SKIPPED', pastels.lavender],
+          ] as const
+        ).map(([status, tint]) => (
+          <View key={status} style={[styles.stat, { backgroundColor: tint }]}>
+            <Text style={styles.statNumber}>{count(status)}</Text>
+            <Text style={styles.statLabel}>{look[status].label}</Text>
+          </View>
+        ))}
       </View>
 
       <Card style={{ gap: 4 }}>
@@ -101,7 +116,7 @@ export default function Calendar() {
                 <Pressable
                   key={day.date}
                   onPress={() => setSelected(day.date)}
-                  style={[styles.cell, day.date === detail?.date && styles.cellSelected]}
+                  style={[styles.cell, day.date === data.today && styles.cellToday, day.date === detail?.date && styles.cellSelected]}
                 >
                   <Text style={[styles.dayNumber, day.date === data.today && styles.today]}>{Number(day.date.slice(8))}</Text>
                   <View style={[styles.dot, { backgroundColor: look[day.status].color }]} />
@@ -118,9 +133,7 @@ export default function Calendar() {
         {(['DELIVERED', 'NOT_DELIVERED', 'SKIPPED', 'SCHEDULED'] as const).map((status) => (
           <View key={status} style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: look[status].color }]} />
-            <Text style={styles.legendText}>
-              {look[status].label} {status !== 'SCHEDULED' && `(${count(status)})`}
-            </Text>
+            <Text style={styles.legendText}>{look[status].label}</Text>
           </View>
         ))}
       </View>
@@ -158,19 +171,24 @@ export default function Calendar() {
 
 const styles = StyleSheet.create({
   monthBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  month: { fontSize: 18, fontWeight: '700', color: colors.navy },
+  month: { fontSize: 18, fontWeight: '800', color: colors.ink },
   week: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center', color: colors.muted, fontSize: 12, paddingVertical: 4 },
-  cell: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 10, gap: 4 },
-  cellSelected: { backgroundColor: '#eef0f8' },
-  dayNumber: { color: colors.text, fontSize: 15 },
-  today: { fontWeight: '800', color: colors.navy, textDecorationLine: 'underline' },
+  cell: { flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 999, gap: 3, margin: 2 },
+  cellToday: { borderWidth: 2, borderColor: colors.skyDeep },
+  cellSelected: { backgroundColor: colors.sun, borderColor: colors.sun },
+  dayNumber: { color: colors.ink, fontSize: 15 },
+  today: { fontWeight: '800', color: colors.ink },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendText: { color: colors.text, fontSize: 13 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.white, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 10 },
+  legendText: { color: colors.ink, fontSize: 13 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  badge: { color: colors.white, fontSize: 12, fontWeight: '600', paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8, overflow: 'hidden' },
-  text: { color: colors.text },
-  bold: { fontWeight: '700', color: colors.text },
+  badge: { color: colors.white, fontSize: 12, fontWeight: '700', paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999, overflow: 'hidden' },
+  text: { color: colors.ink },
+  bold: { fontWeight: '800', color: colors.ink },
+  summary: { flexDirection: 'row', gap: 10 },
+  stat: { flex: 1, borderRadius: 18, padding: 12, gap: 2 },
+  statNumber: { fontSize: 22, fontWeight: '800', color: colors.ink },
+  statLabel: { fontSize: 12, color: colors.ink, opacity: 0.75 },
 });
