@@ -23,7 +23,13 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Worli Dairy records where a delivery was made, as proof of delivery."
+        }
+      ]
     ],
     "scheme": "worlidairy",
     "experiments": {
