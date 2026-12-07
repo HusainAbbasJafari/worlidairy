@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireUser } from '../auth/middleware.js';
 import { fromDb, toDb } from '../dates.js';
 import { db } from '../db.js';
+import { calendarDay } from '../domain/calendar.js';
 import { firstEditableDate } from '../domain/cutoff.js';
 import { orderFor } from '../domain/order.js';
 import { quantityOn } from '../domain/schedule.js';
@@ -231,4 +232,48 @@ customerRoutes.put('/customer/addons', customerOnly, async (req, res) => {
     });
   }
   res.json({ appliedFrom: body.date });
+});
+
+// Every day of one month: delivered, not delivered, skipped, or planned.
+customerRoutes.get('/customer/calendar', customerOnly, async (req, res) => {
+  const today = istDate(new Date());
+  const month = z
+    .string()
+    .regex(/^d{4}-(0[1-9]|1[0-2])$/, 'Pick a valid month.')
+    .default(today.slice(0, 7))
+    .parse(req.query.month);
+  const first = `${month}-01`;
+  const days: IsoDate[] = [];
+  for (let d = first; d.startsWith(month); d = addDays(d, 1)) days.push(d);
+  const last = days.at(-1)!;
+  const customerId = res.locals.user.id;
+
+  const [deliveries, subscriptions, addOns, products] = await Promise.all([
+    db.delivery.findMany({
+      where: { customerId, date: { gte: toDb(first), lte: toDb(last) } },
+      include: { items: true },
+    }),
+    db.subscription.findMany({ where: { customerId }, include: scheduleInclude }),
+    db.addOn.findMany({ where: { customerId, date: { gte: toDb(first), lte: toDb(last) } } }),
+    db.product.findMany(),
+  ]);
+
+  const schedules = subscriptions.map(toSchedule);
+  const extras = addOns.map((a) => ({ productId: a.productId, quantity: a.quantity, date: fromDb(a.date) }));
+  const recorded = new Map(
+    deliveries.map((d) => [
+      fromDb(d.date),
+      { status: d.status, reason: d.reason, items: d.items.map((i) => ({ productId: i.productId, quantity: i.quantity })) },
+    ]),
+  );
+  const product = (id: string) => products.find((p) => p.id === id)!;
+
+  res.json({
+    month,
+    today,
+    days: days.map((date) => {
+      const day = calendarDay(date, today, recorded.get(date), schedules, extras);
+      return { date, ...day, items: day.items.map((i) => ({ ...i, product: product(i.productId) })) };
+    }),
+  });
 });
