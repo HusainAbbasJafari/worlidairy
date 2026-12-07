@@ -37,7 +37,11 @@ export default function CustomerHome() {
   const tomorrowLocked = day !== home.tomorrow;
   const cutoff = formatClock(home.cutoffTime);
   const subscribedIds = new Set(home.subscriptions.map((s) => s.product.id));
-  const suggestions = products.filter((p) => !subscribedIds.has(p.id));
+  // Favourites first, then the rest of what the customer does not get yet.
+  const favourites = new Set(home.favouriteIds);
+  const suggestions = products
+    .filter((p) => !subscribedIds.has(p.id))
+    .sort((a, b) => Number(favourites.has(b.id)) - Number(favourites.has(a.id)));
   const openProduct = (product: Product) => router.push({ pathname: '/customer/product/[id]', params: { id: product.id } });
 
   const act = async (action: () => Promise<unknown>, success: string) => {
@@ -211,6 +215,7 @@ export default function CustomerHome() {
                 key={product.id}
                 product={product}
                 width={156}
+                favourite={favourites.has(product.id)}
                 extra={extras.quantityOf(product.id)}
                 onExtra={(q) => extras.setQuantity(product.id, q)}
               />

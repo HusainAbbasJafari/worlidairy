@@ -14,15 +14,18 @@ export default function Shop() {
   const catalogue = useProducts();
   const extras = useExtras(home, reload);
   const [search, setSearch] = useState('');
-  const [family, setFamily] = useState<Family | null>(null);
+  const [family, setFamily] = useState<Family | 'saved' | null>(null);
 
   if (!home || !catalogue.products) {
     return <Loading error={error || catalogue.error} onRetry={() => (reload(), catalogue.reload())} />;
   }
 
   const words = search.trim().toLowerCase();
+  const favourites = new Set(home.favouriteIds);
   const shown = catalogue.products.filter(
-    (p) => (!family || p.imageUrl === family) && (!words || `${p.name} ${p.unit}`.toLowerCase().includes(words)),
+    (p) =>
+      (!family || (family === 'saved' ? favourites.has(p.id) : p.imageUrl === family)) &&
+      (!words || `${p.name} ${p.unit}`.toLowerCase().includes(words)),
   );
   const subscribed = new Set(home.subscriptions.map((s) => s.product.id));
   const rows = Array.from({ length: Math.ceil(shown.length / 2) }, (_, i) => shown.slice(i * 2, i * 2 + 2));
@@ -46,6 +49,7 @@ export default function Shop() {
     >
       <ChipRow>
         <Chip label="All" selected={!family} onPress={() => setFamily(null)} />
+        {favourites.size > 0 && <Chip label="♥ Favourites" selected={family === 'saved'} onPress={() => setFamily('saved')} />}
         {(Object.keys(families) as Family[]).map((f) => (
           <Chip key={f} label={families[f].label} selected={family === f} onPress={() => setFamily(f)} />
         ))}
@@ -69,12 +73,13 @@ export default function Shop() {
               extra={extras.quantityOf(product.id)}
               onExtra={(q) => extras.setQuantity(product.id, q)}
               subscribed={subscribed.has(product.id)}
+              favourite={favourites.has(product.id)}
             />
           ))}
           {row.length === 1 && <View style={{ flex: 1 }} />}
         </View>
       ))}
-      {shown.length === 0 && <Muted>Nothing matches "{search}".</Muted>}
+      {shown.length === 0 && <Muted>{words ? `Nothing matches "${search}".` : 'Nothing here yet.'}</Muted>}
     </Screen>
   );
 }
