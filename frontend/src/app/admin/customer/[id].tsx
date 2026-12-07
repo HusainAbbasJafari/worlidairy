@@ -6,7 +6,7 @@ import { useAdmin, useAdminSend, type AdminCustomer, type Riders } from '@/admin
 import { Header } from '@/components/Header';
 import { Button, Card, Chip, Loading, Muted, Notice, Price, Screen, SectionHeader, Title } from '@/components/ui';
 import type { WalletTxn } from '@/customer/wallet';
-import { formatDateTimeIst, formatDay, formatRupees, frequencyLabel } from '@/format';
+import { contactLabel, formatDateTimeIst, formatDay, formatRupees, frequencyLabel } from '@/format';
 import { colors } from '@/theme';
 
 const reasons = ['Refund: spoilt milk', 'Refund: missed delivery', 'Cash received at the door', 'Goodwill credit', 'Correction of an earlier entry'];
@@ -65,7 +65,7 @@ export default function AdminCustomer() {
         header={
           <Header title={c.name} back="/admin/customers">
             <View style={styles.summary}>
-              <Text style={styles.small}>+91 {c.phone}</Text>
+              <Text style={styles.small}>{contactLabel(c)}</Text>
               <Text style={styles.address}>{c.address || 'No address yet'}</Text>
               {c.instructions ? <Text style={styles.small}>“{c.instructions}”</Text> : null}
               <Price paise={c.walletBalancePaise} size={30} />

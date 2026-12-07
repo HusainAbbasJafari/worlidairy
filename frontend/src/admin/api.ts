@@ -113,7 +113,8 @@ export interface AdminSubscription {
 export interface AdminCustomer {
   id: string;
   name: string;
-  phone: string;
+  phone: string | null;
+  email: string | null;
   address: string;
   instructions: string;
   walletBalancePaise: number;
@@ -125,7 +126,8 @@ export interface AdminCustomer {
 export interface RouteStop {
   id: string;
   name: string;
-  phone: string;
+  phone: string | null;
+  email: string | null;
   address: string;
 }
 

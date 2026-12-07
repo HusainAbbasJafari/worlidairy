@@ -33,3 +33,9 @@ export function frequencyLabel(frequency: string, weekdays: number[]) {
   if (frequency === 'ALTERNATE') return 'Alternate days';
   return [1, 2, 3, 4, 5, 6, 0].filter((d) => weekdays.includes(d)).map((d) => WEEKDAY_NAMES[d]).join(', ');
 }
+
+/** How to reach someone: their number, or their email if they joined without one. */
+export function contactLabel(person: { phone: string | null; email?: string | null }): string {
+  if (person.phone) return `+91 ${person.phone}`;
+  return person.email || 'No phone or email';
+}

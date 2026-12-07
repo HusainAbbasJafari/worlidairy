@@ -4,6 +4,7 @@ import { useAdmin, useAdminSend, type Riders, type RouteStop } from '@/admin/api
 import { Header } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { Button, Card, Chip, Loading, Muted, Notice, Screen, SectionHeader, Title } from '@/components/ui';
+import { contactLabel } from '@/format';
 import { colors, pastels } from '@/theme';
 
 function MoveButton({ icon, label, disabled, onPress }: { icon: 'up' | 'down'; label: string; disabled: boolean; onPress: () => void }) {
@@ -62,7 +63,7 @@ export default function AdminRiders() {
               <Card key={c.id}>
                 <Text style={styles.name}>{c.name}</Text>
                 <Text style={styles.small}>
-                  +91 {c.phone} · {c.address || 'no address yet'}
+                  {contactLabel(c)} · {c.address || 'no address yet'}
                 </Text>
                 <View style={styles.wrap}>
                   {data.riders.map((r) => (

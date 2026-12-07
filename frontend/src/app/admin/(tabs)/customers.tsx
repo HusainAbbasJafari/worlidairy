@@ -5,7 +5,7 @@ import { useAdmin, type AdminCustomer } from '@/admin/api';
 import { Header } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { Card, Loading, Muted, Screen } from '@/components/ui';
-import { formatRupees, frequencyLabel } from '@/format';
+import { contactLabel, formatRupees, frequencyLabel } from '@/format';
 import { colors, pastels } from '@/theme';
 
 /** Below this, the balance is shown in coral: about one or two days of milk. */
@@ -21,7 +21,7 @@ function CustomerRow({ customer }: { customer: AdminCustomer }) {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{customer.name}</Text>
-            <Text style={styles.small}>+91 {customer.phone}</Text>
+            <Text style={styles.small}>{contactLabel(customer)}</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={[styles.balance, customer.walletBalancePaise < LOW_PAISE && { color: colors.coral }]}>
@@ -78,7 +78,7 @@ export default function AdminCustomers() {
               style={styles.searchInput}
               value={query}
               onChangeText={setQuery}
-              placeholder="Name, phone or address"
+              placeholder="Name, phone, email or address"
               placeholderTextColor={colors.muted}
               accessibilityLabel="Search customers"
             />
