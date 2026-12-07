@@ -3,6 +3,7 @@ import express from 'express';
 import { authRoutes } from './auth/routes.js';
 import { customerRoutes } from './customer/routes.js';
 import { errorHandler } from './errors.js';
+import { checkoutPage } from './payments/checkoutPage.js';
 import { riderRoutes } from './rider/routes.js';
 import { walletRoutes } from './wallet/routes.js';
 
@@ -18,6 +19,7 @@ export function createApp() {
   app.use(customerRoutes);
   app.use(riderRoutes);
   app.use(walletRoutes);
+  app.use(checkoutPage);
   app.use(errorHandler);
 
   return app;
