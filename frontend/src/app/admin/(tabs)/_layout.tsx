@@ -16,6 +16,7 @@ export default function AdminTabs() {
       <Tabs.Screen name="demand" options={{ title: 'Demand' }} />
       <Tabs.Screen name="customers" options={{ title: 'Customers' }} />
       <Tabs.Screen name="riders" options={{ title: 'Riders' }} />
+      <Tabs.Screen name="products" options={{ title: 'Products' }} />
     </Tabs>
   );
 }
