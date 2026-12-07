@@ -6,6 +6,7 @@ export default function CustomerLayout() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.page } }}>
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="product/[id]" />
       <Stack.Screen name="subscribe" />
       <Stack.Screen name="subscription" />
     </Stack>

@@ -16,11 +16,12 @@ const frequencies = [
 ] as const;
 
 export default function Subscribe() {
-  const { productId } = useLocalSearchParams<{ productId: string }>();
+  const params = useLocalSearchParams<{ productId: string; quantity?: string }>();
+  const productId = params.productId;
   const { home, error, reload } = useCustomerHome();
   const { products } = useProducts();
   const { run, busy } = useCustomerAction();
-  const [quantity, setQuantity] = useState(1);
+  const [quantity, setQuantity] = useState(Math.min(20, Math.max(1, Number(params.quantity) || 1)));
   const [frequency, setFrequency] = useState<(typeof frequencies)[number]['value']>('DAILY');
   const [weekdays, setWeekdays] = useState<number[]>([1, 3, 5]);
   const [startDate, setStartDate] = useState('');
