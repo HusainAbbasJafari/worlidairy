@@ -29,7 +29,7 @@ const promises: { icon: IconName; text: string; tint: string }[] = [
 function Segment({ value, onChange }: { value: Method; onChange: (m: Method) => void }) {
   const options: { key: Method; label: string; icon: IconName }[] = [
     { key: 'phone', label: 'Mobile', icon: 'call' },
-    { key: 'email', label: 'Email', icon: 'person' },
+    { key: 'email', label: 'Email', icon: 'mail' },
   ];
   return (
     <View style={styles.segment} accessibilityRole="tablist">

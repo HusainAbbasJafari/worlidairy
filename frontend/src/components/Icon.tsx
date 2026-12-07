@@ -44,6 +44,8 @@ const icons = {
   up: { ios: 'chevron.up', android: 'keyboard_arrow_up', web: 'keyboard_arrow_up' },
   down: { ios: 'chevron.down', android: 'keyboard_arrow_down', web: 'keyboard_arrow_down' },
   download: { ios: 'square.and.arrow.down', android: 'download', web: 'download' },
+  mail: { ios: 'envelope.fill', android: 'mail', web: 'mail' },
+  key: { ios: 'key.fill', android: 'key', web: 'key' },
 } satisfies Record<string, SymbolViewProps['name']>;
 
 export type IconName = keyof typeof icons;
