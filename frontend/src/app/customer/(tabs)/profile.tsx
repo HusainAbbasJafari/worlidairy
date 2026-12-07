@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '@/auth';
-import { AccountCard, phoneLabel } from '@/components/AccountCard';
+import { AccountCard } from '@/components/AccountCard';
 import { Header } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { Button, Card, Chip, Loading, Muted, Notice, Price, Screen, Title } from '@/components/ui';
 import { useCustomerAction, useCustomerHome } from '@/customer/api';
+import { contactLabel } from '@/format';
 import { colors, pastels, shadow } from '@/theme';
 
 const presets = ['Ring the bell', 'Do not ring the bell', 'Leave at the door', 'Hang the bag on the gate', 'Hand to security'];
@@ -54,7 +55,7 @@ export default function Profile() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>{savedName || 'Welcome!'}</Text>
-                <Text style={styles.phone}>{session?.user.email && !session.user.phone ? session.user.email : phoneLabel(session?.user.phone ?? null)}</Text>
+                <Text style={styles.phone}>{session && contactLabel(session.user)}</Text>
               </View>
             </View>
           </Header>
