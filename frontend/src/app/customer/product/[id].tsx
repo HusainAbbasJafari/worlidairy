@@ -86,7 +86,7 @@ export default function ProductDetails() {
         )}
 
         <View style={styles.wrap}>
-          {family.highlights.map((h) => (
+          {product.highlights.map((h) => (
             <View key={h} style={[styles.highlight, { backgroundColor: family.tint }]}>
               <Icon name="leaf" size={14} color={colors.mint} />
               <Text style={styles.highlightText}>{h}</Text>
@@ -94,7 +94,7 @@ export default function ProductDetails() {
           ))}
         </View>
 
-        <Text style={styles.about}>{family.about}</Text>
+        {product.description !== '' && <Text style={styles.about}>{product.description}</Text>}
 
         <View style={styles.segment}>
           {(['subscribe', 'once'] as const).map((m) => (

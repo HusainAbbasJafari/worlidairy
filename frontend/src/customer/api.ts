@@ -9,6 +9,10 @@ export interface Product {
   unit: string;
   pricePaise: number;
   imageUrl: string | null;
+  description: string;
+  highlights: string[];
+  /** Only on the catalogue (GET /products), not on products inside orders. */
+  rating?: { average: number | null; count: number };
 }
 
 export interface OrderLine {
@@ -45,6 +49,10 @@ export interface CustomerHome {
   editableOrder: OrderLine[];
   subscriptions: Subscription[];
   addOns: { productId: string; quantity: number; date: string; product: Product }[];
+  favouriteIds: string[];
+  myRatings: { productId: string; stars: number }[];
+  /** Products delivered to this customer at least once; only these can be rated. */
+  ratableProductIds: string[];
 }
 
 /** Loads the customer's home data, and again each time the screen comes back into view. */
