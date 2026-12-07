@@ -6,6 +6,7 @@ import { db } from '../db.js';
 import { calendarDay } from '../domain/calendar.js';
 import { firstEditableDate } from '../domain/cutoff.js';
 import { orderFor } from '../domain/order.js';
+import { ratingSummary } from '../domain/rating.js';
 import { quantityOn } from '../domain/schedule.js';
 import { addDays, istDate, type IsoDate } from '../domain/time.js';
 import { HttpError } from '../errors.js';
@@ -54,8 +55,16 @@ export const customerRoutes = Router();
 const customerOnly = requireUser('CUSTOMER');
 
 customerRoutes.get('/products', requireUser(), async (_req, res) => {
-  const products = await db.product.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
-  res.json({ products });
+  const [products, totals] = await Promise.all([
+    db.product.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
+    db.productRating.groupBy({ by: ['productId'], _sum: { stars: true }, _count: { _all: true } }),
+  ]);
+  res.json({
+    products: products.map((product) => {
+      const total = totals.find((t) => t.productId === product.id);
+      return { ...product, rating: ratingSummary(total?._sum.stars ?? 0, total?._count._all ?? 0) };
+    }),
+  });
 });
 
 customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
@@ -63,11 +72,18 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
   const { cutoffTime, from } = await editableFrom();
   const tomorrow = addDays(istDate(new Date()), 1);
 
-  const [customer, subscriptions, addOns, products] = await Promise.all([
+  const [customer, subscriptions, addOns, products, favourites, ratings, delivered] = await Promise.all([
     db.customer.findUniqueOrThrow({ where: { userId: id } }),
     db.subscription.findMany({ where: { customerId: id }, include: scheduleInclude, orderBy: { createdAt: 'asc' } }),
     db.addOn.findMany({ where: { customerId: id, date: { gte: toDb(tomorrow) } }, orderBy: { date: 'asc' } }),
     db.product.findMany(),
+    db.favourite.findMany({ where: { customerId: id }, orderBy: { createdAt: 'asc' } }),
+    db.productRating.findMany({ where: { customerId: id } }),
+    db.deliveryItem.findMany({
+      where: { delivery: { customerId: id, status: 'DELIVERED' } },
+      distinct: ['productId'],
+      select: { productId: true },
+    }),
   ]);
 
   const product = (productId: string) => products.find((p) => p.id === productId)!;
@@ -103,7 +119,39 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
       };
     }),
     addOns: extras.map((a) => ({ ...a, product: product(a.productId) })),
+    favouriteIds: favourites.map((f) => f.productId),
+    myRatings: ratings.map((r) => ({ productId: r.productId, stars: r.stars })),
+    // Products delivered to this customer at least once: only these can be rated.
+    ratableProductIds: delivered.map((d) => d.productId),
   });
+});
+
+// The heart button. Saving twice is harmless.
+customerRoutes.put('/customer/favourites/:productId', customerOnly, async (req, res) => {
+  const key = { customerId: res.locals.user.id, productId: String(req.params.productId) };
+  await activeProduct(key.productId);
+  await db.favourite.upsert({ where: { customerId_productId: key }, update: {}, create: key });
+  res.json({ favourite: true });
+});
+
+customerRoutes.delete('/customer/favourites/:productId', customerOnly, async (req, res) => {
+  await db.favourite.deleteMany({ where: { customerId: res.locals.user.id, productId: String(req.params.productId) } });
+  res.json({ favourite: false });
+});
+
+// 1 to 5 stars, once the product has been delivered to this customer. Rating again replaces the old stars.
+customerRoutes.put('/customer/ratings/:productId', customerOnly, async (req, res) => {
+  const { stars } = z.object({ stars: z.number().int().min(1, 'Pick 1 to 5 stars.').max(5, 'Pick 1 to 5 stars.') }).parse(req.body);
+  const key = { customerId: res.locals.user.id, productId: String(req.params.productId) };
+
+  const delivered = await db.deliveryItem.findFirst({
+    where: { productId: key.productId, delivery: { customerId: key.customerId, status: 'DELIVERED' } },
+    select: { id: true },
+  });
+  if (!delivered) throw new HttpError(403, 'You can rate a product once it has been delivered to you.');
+
+  await db.productRating.upsert({ where: { customerId_productId: key }, update: { stars }, create: { ...key, stars } });
+  res.json({ stars });
 });
 
 customerRoutes.put('/customer/profile', customerOnly, async (req, res) => {
