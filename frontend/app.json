@@ -15,7 +15,11 @@
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.worlidairy.app"
+      "package": "com.worlidairy.app",
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -34,7 +38,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Worli Dairy uses your photos for your profile picture and, for the dairy team, product photos.",
-          "cameraPermission": "Worli Dairy uses the camera to take a profile picture or a product photo."
+          "cameraPermission": "Worli Dairy uses the camera to take a profile picture or a product photo.",
+          "microphonePermission": false
         }
       ],
       "expo-web-browser",
