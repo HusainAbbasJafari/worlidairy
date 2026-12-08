@@ -20,7 +20,8 @@ interface Day {
 const look: Record<Status, { label: string; color: string }> = {
   DELIVERED: { label: 'Delivered', color: colors.mint },
   NOT_DELIVERED: { label: 'Not delivered', color: colors.coral },
-  PENDING: { label: 'On the way', color: colors.sunDeep },
+  // Locked and coming: from the cutoff the evening before until the rider marks it.
+  PENDING: { label: 'Confirmed', color: colors.sunDeep },
   SKIPPED: { label: 'Skipped', color: '#a3aac2' },
   SCHEDULED: { label: 'Planned', color: '#5aa9f0' },
   NONE: { label: '', color: 'transparent' },
@@ -131,7 +132,7 @@ export default function Calendar() {
       </Card>
 
       <View style={styles.legend}>
-        {(['DELIVERED', 'NOT_DELIVERED', 'SKIPPED', 'SCHEDULED'] as const).map((status) => (
+        {(['DELIVERED', 'NOT_DELIVERED', 'SKIPPED', 'PENDING', 'SCHEDULED'] as const).map((status) => (
           <View key={status} style={styles.legendItem}>
             <View style={[styles.dot, { backgroundColor: look[status].color }]} />
             <Text style={styles.legendText}>{look[status].label}</Text>
