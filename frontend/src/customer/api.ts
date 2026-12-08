@@ -40,6 +40,15 @@ export interface Subscription {
   pauses: Pause[];
 }
 
+export interface AddressParts {
+  label: 'Home' | 'Work' | 'Other';
+  flat: string;
+  building: string;
+  area: string;
+  landmark: string;
+  pincode: string;
+}
+
 /** An offer this customer can still use, as the server worked it out. */
 export interface CustomerOffer {
   id: string;
@@ -71,7 +80,16 @@ export interface Streak {
 }
 
 export interface CustomerHome {
-  profile: { name: string; address: string; instructions: string };
+  profile: {
+    name: string;
+    /** The one line riders see. */
+    address: string;
+    instructions: string;
+    /** The parts, to edit. Older customers may have only `address`. */
+    addressParts: AddressParts;
+    /** The exact spot was pinned with the phone's location. */
+    pinned: boolean;
+  };
   walletBalancePaise: number;
   /** How many coming delivery days the balance pays for; `low` when fewer than 2. */
   walletCoverage: { daysCovered: number; runsOutOn: string | null; low: boolean };

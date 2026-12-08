@@ -129,7 +129,7 @@ export default function Subscribe() {
       {home.profile.address ? (
         <Button title={busy ? 'Please wait…' : 'Confirm subscription'} disabled={busy} onPress={submit} />
       ) : (
-        <Button title="Add delivery address" onPress={() => router.push('/customer/profile')} />
+        <Button title="Add delivery address" onPress={() => router.push('/customer/address')} />
       )}
     </Screen>
   );
