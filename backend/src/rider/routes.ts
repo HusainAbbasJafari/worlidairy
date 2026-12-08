@@ -28,9 +28,9 @@ riderRoutes.get('/rider/route', riderOnly, async (_req, res) => {
     orderBy: { routeOrder: 'asc' },
   });
 
-  const load = new Map<string, { productId: string; name: string; unit: string; imageUrl: string | null; quantity: number }>();
+  const load = new Map<string, { productId: string; name: string; unit: string; imageUrl: string | null; photoUrl: string | null; quantity: number }>();
   for (const item of stops.flatMap((s) => s.items)) {
-    const line = load.get(item.productId) ?? { productId: item.productId, name: item.product.name, unit: item.product.unit, imageUrl: item.product.imageUrl, quantity: 0 };
+    const line = load.get(item.productId) ?? { productId: item.productId, name: item.product.name, unit: item.product.unit, imageUrl: item.product.imageUrl, photoUrl: item.product.photoUrl, quantity: 0 };
     line.quantity += item.quantity;
     load.set(item.productId, line);
   }
@@ -55,7 +55,7 @@ riderRoutes.get('/rider/route', riderOnly, async (_req, res) => {
         latitude: s.customer.latitude,
         longitude: s.customer.longitude,
       },
-      items: s.items.map((i) => ({ productId: i.productId, name: i.product.name, unit: i.product.unit, imageUrl: i.product.imageUrl, quantity: i.quantity })),
+      items: s.items.map((i) => ({ productId: i.productId, name: i.product.name, unit: i.product.unit, imageUrl: i.product.imageUrl, photoUrl: i.product.photoUrl, quantity: i.quantity })),
     })),
     load: [...load.values()],
   });

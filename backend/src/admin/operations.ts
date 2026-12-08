@@ -89,7 +89,7 @@ operationsRoutes.get('/admin/demand', adminOnly, async (_req, res) => {
     products
       .map((p) => ({ line: lines.find((l) => l.productId === p.id), product: p }))
       .filter((x) => x.line)
-      .map(({ line, product }) => ({ ...line!, name: product.name, unit: product.unit, imageUrl: product.imageUrl }));
+      .map(({ line, product }) => ({ ...line!, name: product.name, unit: product.unit, imageUrl: product.imageUrl, photoUrl: product.photoUrl }));
 
   res.json({
     date,
