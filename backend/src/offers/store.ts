@@ -68,11 +68,19 @@ export async function introProgress(customerId?: string): Promise<(customerId: s
 /**
  * The offers one customer can use, to show before they pay: running ones they can still start,
  * and an intro price they are part-way through. Read-only: nothing is claimed here.
+ * An intro price on a product that is switched off is not offered: it cannot be subscribed to.
  */
 export async function offersFor(customerId: string, date: IsoDate) {
-  const [offers, who, intro] = await Promise.all([loadOffers(), eligibilityOf(customerId), introProgress(customerId)]);
+  const [offers, who, intro, active] = await Promise.all([
+    loadOffers(),
+    eligibilityOf(customerId),
+    introProgress(customerId),
+    db.product.findMany({ where: { active: true }, select: { id: true } }),
+  ]);
   const progress = intro(customerId);
+  const onSale = new Set(active.map((p) => p.id));
   return offers.flatMap((offer) => {
+    if (offer.type === 'INTRO_PRICE' && !onSale.has(offer.productId ?? '')) return [];
     const uses = who(offer.id).uses;
     const p = progress.find((x) => x.offer.id === offer.id);
     const daysLeft = p && p.uses > 0 && offer.active ? Math.max(0, (offer.days ?? 0) - p.daysUsed) : 0;
