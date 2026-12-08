@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 import { api, API_URL } from '@/api';
 import { useAuth } from '@/auth';
+import type { CustomerOffer } from './api';
 
 export type WalletTxnType = 'RECHARGE' | 'DELIVERY' | 'OFFER_BONUS' | 'REWARD' | 'ADMIN_ADJUSTMENT' | 'REFUND';
 
@@ -15,6 +16,8 @@ export interface WalletTxn {
   amountPaise: number;
   balanceAfterPaise: number;
   note: string;
+  /** What an offer took off this line, for example a delivery at an intro price. */
+  savingPaise: number;
   createdAt: string;
 }
 
@@ -30,7 +33,19 @@ export interface Wallet {
   coverage: Coverage;
   minRechargePaise: number;
   maxRechargePaise: number;
+  /** Recharge bonuses this customer can still get. */
+  rechargeOffers: CustomerOffer[];
   transactions: WalletTxn[];
+}
+
+/**
+ * The bonus a recharge would get, to show before paying. The server applies the same rule when it
+ * makes the order and decides the real bonus; the checkout page shows the one it decided.
+ */
+export function previewBonus(offers: CustomerOffer[], amountPaise: number): CustomerOffer | null {
+  return offers
+    .filter((o) => o.type === 'RECHARGE_BONUS' && o.usesLeft > 0 && amountPaise >= (o.minRechargePaise ?? 0))
+    .reduce<CustomerOffer | null>((best, o) => (!best || o.valuePaise > best.valuePaise ? o : best), null);
 }
 
 /** The wallet, loaded again each time the screen comes into view (for example back from the checkout). */

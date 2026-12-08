@@ -38,6 +38,36 @@ export interface Subscription {
   pauses: Pause[];
 }
 
+/** An offer this customer can still use, as the server worked it out. */
+export interface CustomerOffer {
+  id: string;
+  name: string;
+  type: 'RECHARGE_BONUS' | 'INTRO_PRICE';
+  /** RECHARGE_BONUS: the bonus. INTRO_PRICE: the price of one unit. */
+  valuePaise: number;
+  minRechargePaise: number | null;
+  productId: string | null;
+  days: number | null;
+  endDate: string;
+  usesLeft: number;
+  /** INTRO_PRICE only: days left of a run already under way; 0 when none is. */
+  daysLeft: number;
+}
+
+export interface Milestone {
+  days: number;
+  badge: string;
+  rewardPaise: number;
+}
+
+export interface Streak {
+  /** Delivered days in a row. */
+  days: number;
+  since: string | null;
+  next: Milestone | null;
+  badges: (Milestone & { earnedAt: string | null })[];
+}
+
 export interface CustomerHome {
   profile: { name: string; address: string; instructions: string };
   walletBalancePaise: number;
@@ -49,7 +79,9 @@ export interface CustomerHome {
   firstEditableDate: string;
   tomorrowOrder: OrderLine[];
   /** Set once tomorrow's order has locked. */
-  tomorrowStop: { status: 'PENDING' | 'DELIVERED' | 'NOT_DELIVERED'; reason: string | null } | null;
+  tomorrowStop: { status: 'PENDING' | 'DELIVERED' | 'NOT_DELIVERED'; reason: string | null; discountPaise: number } | null;
+  streak: Streak;
+  offers: CustomerOffer[];
   editableOrder: OrderLine[];
   subscriptions: Subscription[];
   addOns: { productId: string; quantity: number; date: string; product: Product }[];
