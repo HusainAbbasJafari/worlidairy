@@ -13,7 +13,9 @@ import { getSettings } from '../settings.js';
 import { isDuplicateKey, LONG_TRANSACTION } from '../transactions.js';
 
 let lastRun = { key: '', at: 0 };
-/** For tests: run the next ensureDeliveryDays in full. */
+/** The run under way, if any: requests that arrive during it wait for it instead of starting their own. */
+let running: { key: string; done: Promise<void> } | null = null;
+/** For tests, and after the admin changes the times: run the next ensureDeliveryDays in full. */
 export const forgetLastRun = () => (lastRun = { key: '', at: 0 });
 
 /**
@@ -30,13 +32,22 @@ export async function ensureDeliveryDays(now = new Date()) {
   // Nothing new can lock until the day, the cutoff or the lockout moves on.
   const key = `${today}|${lastLocked}|${lockedOut}`;
   if (key === lastRun.key && now.getTime() - lastRun.at < 60_000) return;
+  if (running?.key === key) return running.done;
 
-  for (let day = today; day <= lastLocked; day = addDays(day, 1)) await lockOrders(day, today, now);
-  await db.delivery.updateMany({
-    where: { status: 'PENDING', date: lockedOut ? { lte: toDb(today) } : { lt: toDb(today) } },
-    data: { status: 'NOT_DELIVERED', reason: 'MISSED_WINDOW', markedAt: now },
-  });
-  lastRun = { key, at: now.getTime() };
+  const done = (async () => {
+    for (let day = today; day <= lastLocked; day = addDays(day, 1)) await lockOrders(day, today, now);
+    await db.delivery.updateMany({
+      where: { status: 'PENDING', date: lockedOut ? { lte: toDb(today) } : { lt: toDb(today) } },
+      data: { status: 'NOT_DELIVERED', reason: 'MISSED_WINDOW', markedAt: now },
+    });
+    lastRun = { key, at: now.getTime() };
+  })();
+  running = { key, done };
+  try {
+    await done;
+  } finally {
+    if (running?.done === done) running = null;
+  }
 }
 
 /** Creates the stops for a locked day, for every customer who has an order and no stop yet. */
