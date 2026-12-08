@@ -1,6 +1,7 @@
 import { fromDb } from '../dates.js';
 import { db } from '../db.js';
-import type { Eligibility, IntroProgress, OfferRule } from '../domain/offers.js';
+import { canStart, type Eligibility, type IntroProgress, type OfferRule } from '../domain/offers.js';
+import type { IsoDate } from '../domain/time.js';
 import type { Offer } from '../generated/prisma/client.js';
 
 /** A database row in the shape the offer rules understand. */
@@ -38,12 +39,12 @@ export async function eligibilityOf(customerId: string): Promise<(offerId: strin
 export const introUseId = (offerId: string, customerId: string, useNumber: number) => `use-${offerId}-${customerId}-${useNumber}`;
 
 /** For each customer, the intro-price offers and how far they are through each: what locking needs to price a stop. */
-export async function introProgress(): Promise<(customerId: string) => IntroProgress[]> {
+export async function introProgress(customerId?: string): Promise<(customerId: string) => IntroProgress[]> {
   const offers = await loadOffers('INTRO_PRICE');
   if (offers.length === 0) return () => [];
   const [uses, delivered] = await Promise.all([
     db.offerRedemption.findMany({
-      where: { offerId: { in: offers.map((o) => o.id) } },
+      where: { offerId: { in: offers.map((o) => o.id) }, customerId },
       select: {
         offerId: true,
         customerId: true,
@@ -52,7 +53,7 @@ export async function introProgress(): Promise<(customerId: string) => IntroProg
         _count: { select: { deliveries: { where: { status: { not: 'NOT_DELIVERED' } } } } },
       },
     }),
-    db.delivery.findMany({ where: { status: 'DELIVERED' }, distinct: ['customerId'], select: { customerId: true } }),
+    db.delivery.findMany({ where: { status: 'DELIVERED', customerId }, distinct: ['customerId'], select: { customerId: true } }),
   ]);
   const hasDelivered = new Set(delivered.map((d) => d.customerId));
 
@@ -62,4 +63,34 @@ export async function introProgress(): Promise<(customerId: string) => IntroProg
       const latest = mine.reduce<(typeof mine)[number] | null>((a, u) => (!a || u.useNumber > a.useNumber ? u : a), null);
       return { offer, uses: mine.length, hasDelivered: hasDelivered.has(customerId), daysUsed: latest?._count.deliveries ?? 0 };
     });
+}
+
+/**
+ * The offers one customer can use, to show before they pay: running ones they can still start,
+ * and an intro price they are part-way through. Read-only: nothing is claimed here.
+ */
+export async function offersFor(customerId: string, date: IsoDate) {
+  const [offers, who, intro] = await Promise.all([loadOffers(), eligibilityOf(customerId), introProgress(customerId)]);
+  const progress = intro(customerId);
+  return offers.flatMap((offer) => {
+    const uses = who(offer.id).uses;
+    const p = progress.find((x) => x.offer.id === offer.id);
+    const daysLeft = p && p.uses > 0 && offer.active ? Math.max(0, (offer.days ?? 0) - p.daysUsed) : 0;
+    if (!canStart(offer, date, who(offer.id)) && daysLeft === 0) return [];
+    return [
+      {
+        id: offer.id,
+        name: offer.name,
+        type: offer.type,
+        valuePaise: offer.valuePaise,
+        minRechargePaise: offer.minRechargePaise,
+        productId: offer.productId,
+        days: offer.days,
+        endDate: offer.endDate,
+        usesLeft: offer.usageLimit - uses,
+        /** Intro price only: days left of the use under way; 0 when none is under way. */
+        daysLeft,
+      },
+    ];
+  });
 }
