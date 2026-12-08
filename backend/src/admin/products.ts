@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireUser } from '../auth/middleware.js';
 import { db } from '../db.js';
 import { HttpError } from '../errors.js';
+import { IMAGE_PATH } from '../images/routes.js';
 
 export const productRoutes = Router();
 const adminOnly = requireUser('ADMIN');
@@ -15,6 +16,8 @@ const fields = {
   unit: z.string().trim().min(1, 'Enter the pack size, for example 500 ml.').max(20),
   pricePaise: z.number().int().min(100, 'The price must be at least ₹1.').max(10_000_00, 'The price looks too high.'),
   imageUrl: z.enum(PRODUCT_FAMILIES, 'Pick a product family.'),
+  // An uploaded photo (POST /admin/images), or null for the family's built-in picture.
+  photoUrl: z.string().regex(IMAGE_PATH, 'Upload the photo again.').nullable(),
   description: z.string().trim().max(600),
   highlights: z.array(z.string().trim().min(1).max(30)).max(6),
   active: z.boolean(),
@@ -24,6 +27,7 @@ const newProduct = z.object({
   ...fields,
   description: fields.description.default(''),
   highlights: fields.highlights.default([]),
+  photoUrl: fields.photoUrl.default(null),
   active: fields.active.default(true),
   sortOrder: fields.sortOrder.optional(),
 });

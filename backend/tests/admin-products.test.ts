@@ -50,7 +50,7 @@ test('a new product goes to the end of the catalogue, active', async () => {
   const response = await send('POST', '/admin/products', { name: 'Buttermilk', unit: '500 ml', pricePaise: 3000, imageUrl: 'curd' });
   expect(response.status).toBe(201);
   expect(create).toHaveBeenCalledWith({
-    data: { name: 'Buttermilk', unit: '500 ml', pricePaise: 3000, imageUrl: 'curd', description: '', highlights: [], active: true, sortOrder: 8 },
+    data: { name: 'Buttermilk', unit: '500 ml', pricePaise: 3000, imageUrl: 'curd', description: '', highlights: [], photoUrl: null, active: true, sortOrder: 8 },
   });
 });
 
@@ -59,4 +59,10 @@ test('bad prices and unknown products are refused', async () => {
   expect((await send('PUT', '/admin/products/milk-500', { pricePaise: 60.5 })).status).toBe(400);
   expect((await send('PUT', '/admin/products/nope', { pricePaise: 6000 })).status).toBe(404);
   expect(update).not.toHaveBeenCalled();
+});
+
+test('a product photo must be one uploaded here', async () => {
+  expect((await send('PUT', '/admin/products/milk-500', { photoUrl: '/images/cmxabcdefghijklmnopqrstu' })).status).toBe(200);
+  expect((await send('PUT', '/admin/products/milk-500', { photoUrl: 'https://evil.example.com/x.png' })).status).toBe(400);
+  expect((await send('PUT', '/admin/products/milk-500', { photoUrl: null })).status).toBe(200);
 });
