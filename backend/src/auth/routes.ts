@@ -20,12 +20,13 @@ export const phone = z
 
 export const email = z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a valid email address.'));
 
-export const publicUser = ({ id, name, phone, email, role, passwordHash, googleId }: User) => ({
+export const publicUser = ({ id, name, phone, email, role, passwordHash, googleId, avatarUrl }: User) => ({
   id,
   name,
   phone,
   email,
   role,
+  avatarUrl,
   hasPassword: Boolean(passwordHash),
   hasGoogle: Boolean(googleId),
 });
