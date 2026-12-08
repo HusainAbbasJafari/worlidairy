@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import { offerRoutes } from './admin/offers.js';
 import { operationsRoutes } from './admin/operations.js';
 import { peopleRoutes } from './admin/people.js';
 import { productRoutes } from './admin/products.js';
@@ -28,6 +29,7 @@ export function createApp() {
   app.use(operationsRoutes);
   app.use(productRoutes);
   app.use(peopleRoutes);
+  app.use(offerRoutes);
   app.use(checkoutPage);
   app.use(errorHandler);
 
