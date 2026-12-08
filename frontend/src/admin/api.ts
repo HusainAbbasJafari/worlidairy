@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { api } from '@/api';
 import { useAuth } from '@/auth';
+import { formatRupees } from '@/format';
 
 /**
  * Loads an admin endpoint when the screen comes into view, and again every `pollMs` while it stays in view,
@@ -156,3 +157,41 @@ export const reasonLabels: Record<string, string> = {
   MISSED_WINDOW: 'Missed window',
   LOW_BALANCE: 'Low balance',
 };
+
+export interface AdminOffer {
+  id: string;
+  name: string;
+  type: 'RECHARGE_BONUS' | 'INTRO_PRICE';
+  /** RECHARGE_BONUS: the bonus. INTRO_PRICE: the price of one unit. */
+  valuePaise: number;
+  minRechargePaise: number | null;
+  productId: string | null;
+  days: number | null;
+  newCustomersOnly: boolean;
+  startDate: string;
+  endDate: string;
+  /** Uses allowed per customer. */
+  usageLimit: number;
+  active: boolean;
+  product: { id: string; name: string; unit: string; pricePaise: number } | null;
+  uses: number;
+  customersUsed: number;
+  totalDiscountPaise: number;
+}
+
+/** Today's IST date, for showing whether an offer is running. The server decides for real. */
+export const istToday = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
+
+export function offerStatus(offer: AdminOffer, today = istToday()): { label: string; running: boolean } {
+  if (!offer.active) return { label: 'Off', running: false };
+  if (offer.startDate > today) return { label: 'Scheduled', running: false };
+  if (offer.endDate < today) return { label: 'Ended', running: false };
+  return { label: 'Running', running: true };
+}
+
+/** What the offer gives, in one line. */
+export function offerSummary(o: Pick<AdminOffer, 'type' | 'valuePaise' | 'minRechargePaise' | 'days' | 'product'>) {
+  if (o.type === 'RECHARGE_BONUS') return `${formatRupees(o.valuePaise)} bonus on a recharge of ${formatRupees(o.minRechargePaise ?? 0)} or more`;
+  const product = o.product ? `${o.product.name} ${o.product.unit}` : 'the product';
+  return `One ${product} a day at ${formatRupees(o.valuePaise)}, for the first ${o.days ?? 0} delivery days`;
+}
