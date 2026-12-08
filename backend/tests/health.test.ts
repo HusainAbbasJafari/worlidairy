@@ -43,3 +43,11 @@ test('answers carry security headers and no Express banner', async () => {
   expect(res.headers.get('x-powered-by')).toBeNull();
   server.close();
 });
+
+test('the bare address says what this is', async () => {
+  const server = createApp().listen(0);
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+  expect(await (await fetch(`http://localhost:${port}/`)).json()).toMatchObject({ name: 'Worli Dairy API', ok: true });
+  server.close();
+});

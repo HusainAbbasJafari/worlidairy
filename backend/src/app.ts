@@ -31,6 +31,10 @@ export function createApp() {
   app.use(['/admin/images', '/me/avatar'], express.json({ limit: '2.5mb' }));
   app.use(express.json());
 
+  // The bare address, if someone opens it in a browser: this is the API the app talks to.
+  app.get('/', (_req, res) => {
+    res.json({ name: 'Worli Dairy API', ok: true, health: '/health' });
+  });
   app.get('/health', (_req, res) => {
     res.json({ ok: true, serverTime: new Date().toISOString() });
   });
