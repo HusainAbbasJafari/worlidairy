@@ -16,6 +16,7 @@ test('an empty landmark is left out', () => {
 test('only Mumbai pincodes are served', () => {
   expect(isServedPincode('400018')).toBe(true);
   expect(isServedPincode('400104')).toBe(true);
+  expect(isServedPincode('400000')).toBe(false);
   expect(isServedPincode('400105')).toBe(false);
   expect(isServedPincode('560001')).toBe(false);
   expect(isServedPincode('40001')).toBe(false);
