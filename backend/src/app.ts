@@ -6,7 +6,7 @@ import { peopleRoutes } from './admin/people.js';
 import { productRoutes } from './admin/products.js';
 import { authRoutes } from './auth/routes.js';
 import { customerRoutes } from './customer/routes.js';
-import { errorHandler } from './errors.js';
+import { errorHandler, notFound } from './errors.js';
 import { imageRoutes } from './images/routes.js';
 import { checkoutPage } from './payments/checkoutPage.js';
 import { razorpayWebhook } from './payments/webhook.js';
@@ -35,6 +35,7 @@ export function createApp() {
   app.use(offerRoutes);
   app.use(imageRoutes);
   app.use(checkoutPage);
+  app.use(notFound);
   app.use(errorHandler);
 
   return app;

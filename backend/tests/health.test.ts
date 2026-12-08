@@ -12,3 +12,22 @@ test('GET /health responds ok', async () => {
   expect(await res.json()).toMatchObject({ ok: true });
   server.close();
 });
+
+test('an unknown path and an oversized body get JSON errors', async () => {
+  const server = createApp().listen(0);
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+
+  const missing = await fetch(`http://localhost:${port}/no-such-path`);
+  expect(missing.status).toBe(404);
+  expect(await missing.json()).toEqual({ error: 'Not found.' });
+
+  const big = await fetch(`http://localhost:${port}/auth/request-otp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ phone: 'x'.repeat(200_000) }),
+  });
+  expect(big.status).toBe(413);
+  expect((await big.json()).error).toMatch(/too large/);
+  server.close();
+});
