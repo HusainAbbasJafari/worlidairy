@@ -1,14 +1,16 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useAdmin, useAdminSend, type AdminProduct } from '@/admin/api';
+import { offerStatus, useAdmin, useAdminSend, type AdminOffer, type AdminProduct } from '@/admin/api';
 import { Header } from '@/components/Header';
+import { Icon } from '@/components/Icon';
 import { Card, IconButton, Loading, Muted, Notice, ProductImage, Screen } from '@/components/ui';
 import { formatRupees } from '@/format';
 import { colors, pastels } from '@/theme';
 
 export default function AdminProducts() {
   const { data, error, reload } = useAdmin<{ products: AdminProduct[] }>('/admin/products');
+  const offers = useAdmin<{ offers: AdminOffer[] }>('/admin/offers');
   const { send, busy } = useAdminSend();
   const [message, setMessage] = useState('');
   if (!data) return <Loading error={error} onRetry={reload} />;
@@ -26,6 +28,22 @@ export default function AdminProducts() {
   return (
     <Screen header={<Header title="Products" right={<IconButton icon="plus" label="Add product" tint={colors.sun} onPress={() => router.push('/admin/product')} />} />}>
       {message ? <Notice tone="error">{message}</Notice> : null}
+      <Pressable onPress={() => router.push('/admin/offers')} accessibilityRole="button" accessibilityLabel="Offers">
+        <Card style={[styles.row, { backgroundColor: pastels.butter }]}>
+          <View style={styles.offerIcon}>
+            <Icon name="gift" size={24} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.name}>Offers</Text>
+            <Text style={styles.small}>
+              {offers.data
+                ? `${offers.data.offers.filter((o) => offerStatus(o).running).length} running · ${offers.data.offers.reduce((n, o) => n + o.uses, 0)} uses so far`
+                : 'Recharge bonuses and intro prices'}
+            </Text>
+          </View>
+          <Icon name="forward" size={20} color={colors.muted} />
+        </Card>
+      </Pressable>
       <Muted>Tap a product to edit it. A new price applies to orders that have not locked yet; locked orders keep their price.</Muted>
       {data.products.map((p) => (
         <Pressable key={p.id} onPress={() => router.push({ pathname: '/admin/product', params: { id: p.id } })}>
@@ -62,4 +80,5 @@ const styles = StyleSheet.create({
   price: { fontWeight: '800', color: colors.ink, marginTop: 2 },
   toggle: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14 },
   toggleText: { fontWeight: '700', color: colors.ink },
+  offerIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.sun, alignItems: 'center', justifyContent: 'center' },
 });
