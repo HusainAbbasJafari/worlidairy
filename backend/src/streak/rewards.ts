@@ -15,10 +15,15 @@ async function streakOf(customerId: string) {
  * and its wallet line has the unique key "milestone:<customer>:<days>", so it is paid once, ever.
  */
 export async function awardMilestones(customerId: string) {
-  const streak = await streakOf(customerId);
-  const earned = await db.milestoneReward.findMany({ where: { customerId }, select: { days: true } });
+  return (await award(customerId)).streak;
+}
 
-  for (const milestone of milestonesDue(streak.days, earned.map((e) => e.days))) {
+/** awardMilestones, also returning the rewards already earned before it ran and how many it paid now. */
+async function award(customerId: string) {
+  const [streak, earned] = await Promise.all([streakOf(customerId), db.milestoneReward.findMany({ where: { customerId } })]);
+  const due = milestonesDue(streak.days, earned.map((e) => e.days));
+
+  for (const milestone of due) {
     try {
       await db.$transaction(async (tx) => {
         await tx.milestoneReward.create({ data: { customerId, days: milestone.days } });
@@ -42,13 +47,14 @@ export async function awardMilestones(customerId: string) {
       if (!isDuplicateKey(e)) throw e;
     }
   }
-  return streak;
+  return { streak, earned, paidNow: due.length };
 }
 
 /** What the home screen shows: the streak, the next milestone, and every badge with when it was earned. */
 export async function streakSummary(customerId: string) {
-  const streak = await awardMilestones(customerId);
-  const earned = await db.milestoneReward.findMany({ where: { customerId } });
+  const { streak, earned: before, paidNow } = await award(customerId);
+  // Read again only if a reward was just paid, to show when it was earned.
+  const earned = paidNow > 0 ? await db.milestoneReward.findMany({ where: { customerId } }) : before;
   return {
     days: streak.days,
     since: streak.since,

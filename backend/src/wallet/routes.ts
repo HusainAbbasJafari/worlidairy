@@ -5,11 +5,11 @@ import { db } from '../db.js';
 import { ensureDeliveryDays } from '../delivery/engine.js';
 import { rechargeBonus } from '../domain/offers.js';
 import { istDate } from '../domain/time.js';
-import { isLowBalance } from '../domain/wallet.js';
+import { isLowBalance, walletCoverage } from '../domain/wallet.js';
 import { HttpError } from '../errors.js';
 import { eligibilityOf, loadOffers, offersFor } from '../offers/store.js';
 import { createRazorpayOrder, isValidPaymentSignature, razorpayKeyId } from '../payments/razorpay.js';
-import { customerCoverage } from './coverage.js';
+import { comingDayCosts } from './coverage.js';
 import { creditRecharge } from './recharge.js';
 
 export const MIN_RECHARGE_PAISE = 100_00;
@@ -22,12 +22,13 @@ const customerOnly = requireUser('CUSTOMER');
 walletRoutes.get('/customer/wallet', customerOnly, async (_req, res) => {
   const customerId = res.locals.user.id;
   await ensureDeliveryDays();
-  const [customer, transactions, offers] = await Promise.all([
+  const [customer, transactions, offers, dayCosts] = await Promise.all([
     db.customer.findUniqueOrThrow({ where: { userId: customerId } }),
     db.walletTransaction.findMany({ where: { customerId }, orderBy: { createdAt: 'desc' }, take: 100 }),
     offersFor(customerId, istDate(new Date())),
+    comingDayCosts(customerId),
   ]);
-  const coverage = await customerCoverage(customerId, customer.walletBalancePaise);
+  const coverage = walletCoverage(customer.walletBalancePaise, dayCosts);
 
   res.json({
     balancePaise: customer.walletBalancePaise,

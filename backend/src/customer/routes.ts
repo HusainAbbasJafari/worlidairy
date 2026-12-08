@@ -11,12 +11,12 @@ import { orderFor } from '../domain/order.js';
 import { ratingSummary } from '../domain/rating.js';
 import { quantityOn } from '../domain/schedule.js';
 import { addDays, istDate, type IsoDate } from '../domain/time.js';
-import { isLowBalance } from '../domain/wallet.js';
+import { isLowBalance, walletCoverage } from '../domain/wallet.js';
 import { HttpError } from '../errors.js';
 import { getSettings } from '../settings.js';
 import { offersFor } from '../offers/store.js';
 import { streakSummary } from '../streak/rewards.js';
-import { customerCoverage } from '../wallet/coverage.js';
+import { comingDayCosts } from '../wallet/coverage.js';
 import { month as monthParam } from './month.js';
 import { scheduleInclude, toSchedule } from './subscriptions.js';
 
@@ -78,12 +78,11 @@ customerRoutes.get('/products', requireUser(), async (_req, res) => {
 customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
   const { id, name } = res.locals.user;
   await ensureDeliveryDays();
-  const { cutoffTime, from } = await editableFrom();
   const tomorrow = addDays(istDate(new Date()), 1);
   // Pays any milestone reward due before the balance is read, so the balance includes it.
-  const streak = await streakSummary(id);
+  const [streak, { cutoffTime, from }] = await Promise.all([streakSummary(id), editableFrom()]);
 
-  const [customer, subscriptions, addOns, products, favourites, ratings, delivered, tomorrowStop, offers] = await Promise.all([
+  const [customer, subscriptions, addOns, products, favourites, ratings, delivered, tomorrowStop, offers, dayCosts] = await Promise.all([
     db.customer.findUniqueOrThrow({ where: { userId: id } }),
     db.subscription.findMany({ where: { customerId: id }, include: scheduleInclude, orderBy: { createdAt: 'asc' } }),
     db.addOn.findMany({ where: { customerId: id, date: { gte: toDb(tomorrow) } }, orderBy: { date: 'asc' } }),
@@ -97,9 +96,10 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
     }),
     db.delivery.findUnique({ where: { customerId_date: { customerId: id, date: toDb(tomorrow) } } }),
     offersFor(id, istDate(new Date())),
+    comingDayCosts(id),
   ]);
 
-  const coverage = await customerCoverage(id, customer.walletBalancePaise);
+  const coverage = walletCoverage(customer.walletBalancePaise, dayCosts);
   const product = (productId: string) => products.find((p) => p.id === productId)!;
   const schedules = subscriptions.map(toSchedule).filter((s) => !s.endDate || s.endDate >= from);
   const extras = addOns.map((a) => ({ productId: a.productId, quantity: a.quantity, date: fromDb(a.date) }));

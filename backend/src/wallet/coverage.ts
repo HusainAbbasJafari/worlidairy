@@ -5,17 +5,17 @@ import { firstEditableDate } from '../domain/cutoff.js';
 import { orderFor } from '../domain/order.js';
 import { stopCharge } from '../domain/price.js';
 import { addDays, istDate } from '../domain/time.js';
-import { walletCoverage, type DayCost } from '../domain/wallet.js';
+import type { DayCost } from '../domain/wallet.js';
 import { getSettings } from '../settings.js';
 
 /** How far ahead to look when working out how long the balance lasts. */
 const HORIZON_DAYS = 30;
 
 /**
- * How many coming delivery days the customer's balance pays for.
+ * What each coming delivery day will cost, for working out how many days the balance pays for (walletCoverage).
  * Stops that already locked count at their frozen price; later days at today's prices.
  */
-export async function customerCoverage(customerId: string, balancePaise: number, now = new Date()) {
+export async function comingDayCosts(customerId: string, now = new Date()): Promise<DayCost[]> {
   const { cutoffTime } = await getSettings();
   const today = istDate(now);
   const from = firstEditableDate(now, cutoffTime);
@@ -44,5 +44,5 @@ export async function customerCoverage(customerId: string, balancePaise: number,
     const costPaise = orderFor(date, schedules, extras).reduce((sum, l) => sum + l.quantity * (price.get(l.productId) ?? 0), 0);
     days.push({ date, costPaise });
   }
-  return walletCoverage(balancePaise, days);
+  return days;
 }
