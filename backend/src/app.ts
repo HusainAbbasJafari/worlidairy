@@ -7,6 +7,7 @@ import { productRoutes } from './admin/products.js';
 import { authRoutes } from './auth/routes.js';
 import { customerRoutes } from './customer/routes.js';
 import { errorHandler } from './errors.js';
+import { imageRoutes } from './images/routes.js';
 import { checkoutPage } from './payments/checkoutPage.js';
 import { razorpayWebhook } from './payments/webhook.js';
 import { riderRoutes } from './rider/routes.js';
@@ -17,6 +18,8 @@ export function createApp() {
   app.use(cors());
   // Before the JSON parser: the webhook signature is checked against the raw body.
   app.use(razorpayWebhook);
+  // Photo uploads arrive as base64, so they get a bigger limit than everything else (100 kB).
+  app.use(['/admin/images', '/me/avatar'], express.json({ limit: '2.5mb' }));
   app.use(express.json());
 
   app.get('/health', (_req, res) => {
@@ -30,6 +33,7 @@ export function createApp() {
   app.use(productRoutes);
   app.use(peopleRoutes);
   app.use(offerRoutes);
+  app.use(imageRoutes);
   app.use(checkoutPage);
   app.use(errorHandler);
 
