@@ -1,0 +1,32 @@
+# The API on Render (free plan). Create it with New > Blueprint and pick this repository;
+# Render then asks for the values marked sync: false.
+services:
+  - type: web
+    name: worli-dairy-api
+    runtime: node
+    plan: free
+    # Next to the Neon database (Singapore): every query is a round trip to it.
+    region: singapore
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Neon's pooled connection string.
+      - key: DATABASE_URL
+        sync: false
+      # Any long random text. Changing it signs everyone out.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      # Comma separated: the Google web client ID (and any Android one).
+      - key: GOOGLE_CLIENT_IDS
+        sync: false
+      # The hosted web app's address, so Razorpay returns there after paying.
+      - key: APP_WEB_ORIGINS
+        sync: false
