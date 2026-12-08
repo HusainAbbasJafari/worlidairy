@@ -7,7 +7,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { Button, Card, Chip, Loading, Muted, Notice, Price, Screen, SectionHeader, Title } from '@/components/ui';
 import type { CustomerOffer } from '@/customer/api';
 import { previewBonus, startRecharge, useWallet, type WalletTxn, type WalletTxnType } from '@/customer/wallet';
-import { formatDateTimeIst, formatDay, formatRupees } from '@/format';
+import { formatDateTimeIst, formatDay, formatNote, formatRupees } from '@/format';
 import { colors, pastels } from '@/theme';
 
 const presets = [200, 500, 1000, 2000];
@@ -176,7 +176,7 @@ function TxnRow({ txn, last }: { txn: WalletTxn; last: boolean }) {
       <View style={{ flex: 1 }}>
         <Text style={styles.rowTitle}>{kind.label}</Text>
         <Text style={styles.rowNote} numberOfLines={2}>
-          {txn.note} · {formatDateTimeIst(txn.createdAt)}
+          {formatNote(txn.note)} · {formatDateTimeIst(txn.createdAt)}
         </Text>
         {txn.savingPaise > 0 && <Text style={styles.saved}>{`You saved ${formatRupees(txn.savingPaise)}`}</Text>}
       </View>

@@ -14,6 +14,9 @@ const dateTimeFormat = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month:
 /** An instant as an IST date and time, "8 Dec, 6:12 am". */
 export const formatDateTimeIst = (instant: string) => dateTimeFormat.format(new Date(instant));
 
+/** A wallet note from the server, with its "2026-12-08" days written as "Tue, 8 Dec". */
+export const formatNote = (note: string) => note.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (day) => formatDay(day));
+
 export const addDays =(date: string, days: number) =>
   new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 

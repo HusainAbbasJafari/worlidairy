@@ -6,7 +6,7 @@ import { useAdmin, useAdminSend, type AdminCustomer, type Riders } from '@/admin
 import { Header } from '@/components/Header';
 import { Button, Card, Chip, Loading, Muted, Notice, Price, Screen, SectionHeader, Title } from '@/components/ui';
 import type { WalletTxn } from '@/customer/wallet';
-import { contactLabel, formatDateTimeIst, formatDay, formatRupees, frequencyLabel } from '@/format';
+import { contactLabel, formatDateTimeIst, formatDay, formatNote, formatRupees, frequencyLabel } from '@/format';
 import { colors } from '@/theme';
 
 const reasons = ['Refund: spoilt milk', 'Refund: missed delivery', 'Cash received at the door', 'Goodwill credit', 'Correction of an earlier entry'];
@@ -157,7 +157,7 @@ export default function AdminCustomer() {
             history.data.transactions.map((t, i) => (
               <View key={t.id} style={[styles.txn, i > 0 && styles.line]}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.subName}>{t.note}</Text>
+                  <Text style={styles.subName}>{formatNote(t.note)}</Text>
                   <Text style={styles.small}>{formatDateTimeIst(t.createdAt)}</Text>
                 </View>
                 <Text style={[styles.subName, { color: t.amountPaise > 0 ? colors.mint : colors.ink }]}>
