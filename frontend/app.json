@@ -27,7 +27,14 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Worli Dairy records where a delivery was made, as proof of delivery."
+          "locationWhenInUsePermission": "Worli Dairy uses your location to pin your delivery address, and for riders to record where a delivery was made."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Worli Dairy uses your photos for your profile picture and, for the dairy team, product photos.",
+          "cameraPermission": "Worli Dairy uses the camera to take a profile picture or a product photo."
         }
       ],
       "expo-web-browser",
