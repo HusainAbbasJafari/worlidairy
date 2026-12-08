@@ -9,6 +9,7 @@ import { istInstant } from '../domain/riderAction.js';
 import { istDate } from '../domain/time.js';
 import { HttpError } from '../errors.js';
 import { getSettings } from '../settings.js';
+import { awardMilestones } from '../streak/rewards.js';
 
 export const riderRoutes = Router();
 const riderOnly = requireUser('RIDER');
@@ -83,6 +84,7 @@ riderRoutes.post('/rider/actions', riderOnly, async (req, res) => {
   await ensureDeliveryDays(receivedAt);
 
   const results: Result[] = [];
+  const delivered: string[] = [];
   for (const raw of actions) {
     const parsed = action.safeParse(raw);
     const clientActionId = String((raw as { clientActionId?: unknown })?.clientActionId ?? '');
@@ -91,11 +93,21 @@ riderRoutes.post('/rider/actions', riderOnly, async (req, res) => {
       continue;
     }
     try {
-      results.push(await applyRiderAction(res.locals.user.id, parsed.data, receivedAt));
+      const result = await applyRiderAction(res.locals.user.id, parsed.data, receivedAt);
+      results.push(result);
+      if (result.accepted && !result.duplicate && parsed.data.type === 'DELIVERED') delivered.push(parsed.data.deliveryId);
     } catch (e) {
       if (!(e instanceof HttpError)) console.error(e);
       results.push({ clientActionId, accepted: false, retry: true, message: e instanceof HttpError ? e.message : 'Could not save yet. Will try again.' });
     }
   }
   res.json({ results, serverTime: new Date().toISOString() });
+
+  // After answering, so the rider never waits for it. The customer's home screen catches up on anything missed here.
+  if (delivered.length > 0) {
+    const stops = await db.delivery.findMany({ where: { id: { in: delivered } }, select: { customerId: true } });
+    for (const customerId of new Set(stops.map((s) => s.customerId))) {
+      await awardMilestones(customerId).catch((e) => console.error('Streak reward failed', e));
+    }
+  }
 });
