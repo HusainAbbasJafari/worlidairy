@@ -104,10 +104,15 @@ riderRoutes.post('/rider/actions', riderOnly, async (req, res) => {
   res.json({ results, serverTime: new Date().toISOString() });
 
   // After answering, so the rider never waits for it. The customer's home screen catches up on anything missed here.
+  // Nothing here may throw: the answer has already gone.
   if (delivered.length > 0) {
-    const stops = await db.delivery.findMany({ where: { id: { in: delivered } }, select: { customerId: true } });
-    for (const customerId of new Set(stops.map((s) => s.customerId))) {
-      await awardMilestones(customerId).catch((e) => console.error('Streak reward failed', e));
+    try {
+      const stops = await db.delivery.findMany({ where: { id: { in: delivered } }, select: { customerId: true } });
+      for (const customerId of new Set(stops.map((s) => s.customerId))) {
+        await awardMilestones(customerId).catch((e) => console.error('Streak reward failed', e));
+      }
+    } catch (e) {
+      console.error('Streak reward failed', e);
     }
   }
 });
