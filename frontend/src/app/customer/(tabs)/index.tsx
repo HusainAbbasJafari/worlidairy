@@ -9,8 +9,9 @@ import { Button, Card, Loading, Muted, Notice, Price, ProductImage, Screen, Sect
 import { useCustomerAction, useCustomerHome, useExtras, useProducts, type OrderLine, type Product, type Subscription } from '@/customer/api';
 import { families, familyOf, type Family } from '@/customer/catalog';
 import { ProductCard } from '@/customer/ProductCard';
+import { OffersList, StreakCard } from '@/customer/Rewards';
 import { flash } from '@/flash';
-import { formatClock, formatDay, frequencyLabel } from '@/format';
+import { formatClock, formatDay, formatRupees, frequencyLabel } from '@/format';
 import { images } from '@/images';
 import { colors, pastels, shadow } from '@/theme';
 
@@ -155,6 +156,8 @@ export default function CustomerHome() {
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
+      {(home.subscriptions.length > 0 || home.streak.days > 0) && <StreakCard streak={home.streak} />}
+
       <View style={[styles.cutoff, { backgroundColor: tomorrowLocked ? pastels.butter : pastels.sky }]}>
         <Icon name={tomorrowLocked ? 'lock' : 'clock'} size={18} color={tomorrowLocked ? '#b07d00' : '#2b7bd6'} />
         <Text style={styles.cutoffText}>
@@ -186,10 +189,18 @@ export default function CustomerHome() {
         </Card>
       )}
 
+      {home.offers.length > 0 && (
+        <>
+          <SectionHeader title="Offers for you" />
+          <OffersList offers={home.offers} products={products} />
+        </>
+      )}
+
       <OrderCard
         title={`Tomorrow, ${formatDay(home.tomorrow)}`}
         badge={tomorrowLocked ? { icon: 'lock', text: 'Locked' } : { icon: 'clock', text: `Until ${cutoff}` }}
         lines={home.tomorrowOrder}
+        discountPaise={home.tomorrowStop?.reason === 'LOW_BALANCE' ? 0 : (home.tomorrowStop?.discountPaise ?? 0)}
       />
       {home.tomorrowStop?.reason === 'LOW_BALANCE' && (
         <Notice tone="error">
@@ -292,8 +303,19 @@ export default function CustomerHome() {
   );
 }
 
-function OrderCard({ title, badge, lines }: { title: string; badge: { icon: IconName; text: string }; lines: OrderLine[] }) {
-  const total = lines.reduce((sum, l) => sum + l.quantity * l.product.pricePaise, 0);
+function OrderCard({
+  title,
+  badge,
+  lines,
+  discountPaise = 0,
+}: {
+  title: string;
+  badge: { icon: IconName; text: string };
+  lines: OrderLine[];
+  /** Taken off by an offer when the order locked. */
+  discountPaise?: number;
+}) {
+  const total = lines.reduce((sum, l) => sum + l.quantity * l.product.pricePaise, 0) - discountPaise;
   return (
     <Card>
       <View style={styles.row}>
@@ -319,6 +341,13 @@ function OrderCard({ title, badge, lines }: { title: string; badge: { icon: Icon
               <Text style={styles.bold}>× {line.quantity}</Text>
             </View>
           ))}
+          {discountPaise > 0 && (
+            <View style={styles.row}>
+              <Icon name="tag" size={18} color={colors.mint} />
+              <Text style={[styles.lineText, styles.saving]}>Welcome offer</Text>
+              <Text style={styles.saving}>−{formatRupees(discountPaise)}</Text>
+            </View>
+          )}
           <View style={styles.total}>
             <Muted>Charged only if delivered</Muted>
             <Price paise={total} size={18} />
@@ -355,6 +384,7 @@ const styles = StyleSheet.create({
   product: { fontSize: 16, fontWeight: '700', color: colors.ink },
   note: { color: colors.coral, fontWeight: '600' },
   bold: { fontWeight: '800', color: colors.ink },
+  saving: { color: colors.mint, fontWeight: '800' },
   bleed: { marginHorizontal: -16 },
   cardRow: { paddingHorizontal: 16, paddingVertical: 6, gap: 12 },
   banner: { width: 270, borderRadius: 22, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
