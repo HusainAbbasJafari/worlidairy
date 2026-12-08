@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAdmin, useAdminSend, type AdminProduct } from '@/admin/api';
 import { Header } from '@/components/Header';
+import { pickPhoto } from '@/components/photo';
 import { Button, Card, Chip, Loading, Muted, Notice, ProductImage, Screen, Title } from '@/components/ui';
 import { colors } from '@/theme';
 
@@ -11,12 +12,14 @@ interface Form {
   unit: string;
   rupees: string;
   imageUrl: string;
+  /** An uploaded photo, or null for the category's built-in picture. */
+  photoUrl: string | null;
   description: string;
   highlights: string;
   active: boolean;
 }
 
-const blank: Form = { name: '', unit: '', rupees: '', imageUrl: 'milk', description: '', highlights: '', active: true };
+const blank: Form = { name: '', unit: '', rupees: '', imageUrl: 'milk', photoUrl: null, description: '', highlights: '', active: true };
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -34,6 +37,7 @@ export default function AdminProductForm() {
   const { send, busy } = useAdminSend();
   const [form, setForm] = useState<Form | null>(null);
   const [message, setMessage] = useState('');
+  const [uploading, setUploading] = useState(false);
 
   const product = data?.products.find((p) => p.id === id);
   useEffect(() => {
@@ -45,6 +49,7 @@ export default function AdminProductForm() {
             unit: product.unit,
             rupees: String(product.pricePaise / 100),
             imageUrl: product.imageUrl ?? 'milk',
+            photoUrl: product.photoUrl ?? null,
             description: product.description,
             highlights: product.highlights.join(', '),
             active: product.active,
@@ -56,12 +61,29 @@ export default function AdminProductForm() {
   if (!data || !form) return <Loading error={error} onRetry={reload} />;
   const set = (change: Partial<Form>) => setForm({ ...form, ...change });
 
+  // The photo is stored as soon as it is picked; the product points at it when saved.
+  const upload = async (camera: boolean) => {
+    setMessage('');
+    try {
+      const data = await pickPhoto({ camera });
+      if (!data) return;
+      setUploading(true);
+      const { url } = await send<{ url: string }>('/admin/images', 'POST', { data });
+      set({ photoUrl: url });
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const save = async () => {
     const body = {
       name: form.name,
       unit: form.unit,
       pricePaise: Math.round(Number(form.rupees) * 100),
       imageUrl: form.imageUrl,
+      photoUrl: form.photoUrl,
       description: form.description,
       highlights: form.highlights
         .split(',')
@@ -84,7 +106,7 @@ export default function AdminProductForm() {
       <Screen header={<Header title={product ? 'Edit product' : 'New product'} back="/admin/products" />}>
         <Card>
           <View style={styles.preview}>
-            <ProductImage name={form.imageUrl} size={64} />
+            <ProductImage name={form.imageUrl} photo={form.photoUrl} size={64} />
             <View style={{ flex: 1 }}>
               <Title>{form.name || 'Product name'}</Title>
               <Muted>
@@ -115,11 +137,23 @@ export default function AdminProductForm() {
             </View>
           </View>
           <Field label="Photo">
+            <View style={styles.photoRow}>
+              <ProductImage name={form.imageUrl} photo={form.photoUrl} size={96} />
+              <View style={{ flex: 1, gap: 8 }}>
+                <Button small icon="image" title={uploading ? 'Uploading…' : form.photoUrl ? 'Change photo' : 'Upload photo'} disabled={uploading || busy} onPress={() => upload(false)} />
+                <Button small variant="secondary" icon="camera" title="Take a photo" disabled={uploading || busy} onPress={() => upload(true)} />
+                {form.photoUrl && <Button small variant="secondary" title="Use the category picture" onPress={() => set({ photoUrl: null })} />}
+              </View>
+            </View>
+            <Muted>A square photo works best. It is shrunk before upload; JPEG, PNG or WebP.</Muted>
+          </Field>
+          <Field label="Category">
             <View style={styles.wrap}>
               {data.families.map((f) => (
                 <Chip key={f} label={f[0]!.toUpperCase() + f.slice(1)} selected={form.imageUrl === f} onPress={() => set({ imageUrl: f })} />
               ))}
             </View>
+            <Muted>Sets where it shows in the shop, its colours, and the picture used when there is no photo.</Muted>
           </Field>
           <Field label="Description">
             <TextInput
@@ -161,6 +195,7 @@ export default function AdminProductForm() {
 const styles = StyleSheet.create({
   label: { fontWeight: '700', color: colors.ink },
   preview: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   pair: { flexDirection: 'row', gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   input: { backgroundColor: colors.page, borderWidth: 1.5, borderColor: colors.line, borderRadius: 16, padding: 14, fontSize: 16, color: colors.ink },
