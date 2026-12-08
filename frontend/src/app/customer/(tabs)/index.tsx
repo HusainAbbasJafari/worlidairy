@@ -5,11 +5,13 @@ import { useAuth } from '@/auth';
 import { BannerSlider, type Slide } from '@/components/BannerSlider';
 import { Header } from '@/components/Header';
 import { Icon, type IconName } from '@/components/Icon';
-import { Button, Card, Loading, Muted, Notice, Price, ProductImage, Screen, SectionHeader, type Tone } from '@/components/ui';
+import { Button, Card, Loading, Muted, Notice, Price, ProductImage, Screen, type Tone } from '@/components/ui';
 import { useCustomerAction, useCustomerHome, useExtras, useProducts, type OrderLine, type Product, type Subscription } from '@/customer/api';
 import { families, familyOf, type Family } from '@/customer/catalog';
 import { ProductCard } from '@/customer/ProductCard';
-import { OffersList, StreakCard } from '@/customer/Rewards';
+import { BrandFooter, OfferRail, PromiseGrid, Rail, SearchBar, SectionTitle } from '@/customer/HomeParts';
+import { ProductSheet } from '@/customer/ProductSheet';
+import { StreakCard } from '@/customer/Rewards';
 import { flash } from '@/flash';
 import { formatClock, formatDay, formatRupees, frequencyLabel } from '@/format';
 import { images } from '@/images';
@@ -22,6 +24,7 @@ export default function CustomerHome() {
   const extras = useExtras(home, reload);
   const { run, busy } = useCustomerAction();
   const [notice, setNotice] = useState<{ tone: Tone; text: string } | null>(null);
+  const [open, setOpen] = useState<Product | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -42,11 +45,15 @@ export default function CustomerHome() {
   const tomorrowLocked = day !== home.tomorrow;
   const cutoff = formatClock(home.cutoffTime);
   const subscribedIds = new Set(home.subscriptions.map((s) => s.product.id));
-  // Favourites first, then the rest of what the customer does not get yet.
   const favourites = new Set(home.favouriteIds);
-  const suggestions = products
-    .filter((p) => !subscribedIds.has(p.id))
-    .sort((a, b) => Number(favourites.has(b.id)) - Number(favourites.has(a.id)));
+  // Most loved first: the most ratings, then the best average.
+  const loved = [...products].sort(
+    (a, b) => (b.rating?.count ?? 0) - (a.rating?.count ?? 0) || (b.rating?.average ?? 0) - (a.rating?.average ?? 0),
+  );
+  const saved = products.filter((p) => favourites.has(p.id));
+  const first = home.profile.name.split(' ')[0];
+  const hour = Number(new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(11, 13)); // IST
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const openProduct = (product: Product) => router.push({ pathname: '/customer/product/[id]', params: { id: product.id } });
 
   const act = async (action: () => Promise<unknown>, success: string) => {
@@ -116,24 +123,29 @@ export default function CustomerHome() {
       header={
         <Header overlap={58}>
           <View style={styles.topRow}>
-            <Pressable style={{ flex: 1 }} onPress={() => router.push('/customer/profile')}>
-              <Text style={styles.deliverTo}>Deliver to</Text>
+            <Pressable style={{ flex: 1 }} onPress={() => router.push('/customer/profile')} accessibilityLabel="Delivery address">
               <View style={styles.address}>
-                <Icon name="location" size={16} color={colors.coral} />
-                <Text style={styles.addressText} numberOfLines={1}>
-                  {home.profile.address || 'Add your address'}
-                </Text>
+                <Icon name="location" size={20} color={colors.coral} />
+                <Text style={styles.home}>Home</Text>
+                <Icon name="down" size={18} color={colors.ink} />
               </View>
+              <Text style={styles.addressText} numberOfLines={1}>
+                {home.profile.address || 'Add your delivery address'}
+              </Text>
             </Pressable>
             <Pressable style={styles.wallet} onPress={() => router.push('/customer/wallet')} accessibilityLabel="Wallet">
               <Icon name="wallet" size={18} color={home.walletCoverage.low ? colors.coral : colors.mint} />
               <Price paise={home.walletBalancePaise} size={16} />
             </Pressable>
+            <Pressable style={styles.avatar} onPress={() => router.push('/customer/profile')} accessibilityLabel="Profile">
+              <Text style={styles.avatarText}>{isNew ? '?' : first[0]?.toUpperCase()}</Text>
+            </Pressable>
           </View>
           <View>
-            <Text style={styles.hello}>{isNew ? 'Welcome!' : `Hello, ${home.profile.name.split(' ')[0]}`}</Text>
-            <Text style={styles.tagline}>Fresh A2 milk at your door, 5–7 AM</Text>
+            <Text style={styles.hello}>{isNew ? 'Welcome to Worli Dairy' : `${greeting}, ${first}`}</Text>
+            <Text style={styles.tagline}>Farm-fresh A2 milk at your door, 5–7 AM</Text>
           </View>
+          <SearchBar />
         </Header>
       }
     >
@@ -156,23 +168,6 @@ export default function CustomerHome() {
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
-      {(home.subscriptions.length > 0 || home.streak.days > 0) && <StreakCard streak={home.streak} />}
-
-      <View style={[styles.cutoff, { backgroundColor: tomorrowLocked ? pastels.butter : pastels.sky }]}>
-        <Icon name={tomorrowLocked ? 'lock' : 'clock'} size={18} color={tomorrowLocked ? '#b07d00' : '#2b7bd6'} />
-        <Text style={styles.cutoffText}>
-          {tomorrowLocked ? (
-            <>
-              Tomorrow's order locked at {cutoff}. Changes now apply from <Text style={styles.bold}>{formatDay(day)}</Text>.
-            </>
-          ) : (
-            <>
-              Change tomorrow's order until <Text style={styles.bold}>{cutoff} tonight</Text>.
-            </>
-          )}
-        </Text>
-      </View>
-
       {!home.profile.address && (
         <Card>
           <Text style={styles.cardTitle}>Add your delivery address</Text>
@@ -189,18 +184,17 @@ export default function CustomerHome() {
         </Card>
       )}
 
-      {home.offers.length > 0 && (
-        <>
-          <SectionHeader title="Offers for you" />
-          <OffersList offers={home.offers} products={products} />
-        </>
-      )}
-
       <OrderCard
         title={`Tomorrow, ${formatDay(home.tomorrow)}`}
         badge={tomorrowLocked ? { icon: 'lock', text: 'Locked' } : { icon: 'clock', text: `Until ${cutoff}` }}
+        note={
+          tomorrowLocked
+            ? `Locked at ${cutoff}. Changes now apply from ${formatDay(day)}.`
+            : `You can change this until ${cutoff} tonight.`
+        }
         lines={home.tomorrowOrder}
         discountPaise={home.tomorrowStop?.reason === 'LOW_BALANCE' ? 0 : (home.tomorrowStop?.discountPaise ?? 0)}
+        onAdd={tomorrowLocked ? undefined : () => router.push('/customer/products')}
       />
       {home.tomorrowStop?.reason === 'LOW_BALANCE' && (
         <Notice tone="error">
@@ -218,10 +212,47 @@ export default function CustomerHome() {
       )}
       {home.walletCoverage.low && <Button title="Recharge wallet" icon="wallet" onPress={() => router.push('/customer/wallet')} />}
       {tomorrowLocked && (
-        <OrderCard title={formatDay(day)} badge={{ icon: 'edit', text: 'Can change' }} lines={home.editableOrder} />
+        <OrderCard
+          title={formatDay(day)}
+          badge={{ icon: 'edit', text: 'Can change' }}
+          note={`Change until ${cutoff} the evening before.`}
+          lines={home.editableOrder}
+          onAdd={() => router.push('/customer/products')}
+        />
       )}
 
-      <SectionHeader title="My subscriptions" action="+ Add" onAction={() => router.push('/customer/products')} />
+      {(home.subscriptions.length > 0 || home.streak.days > 0) && <StreakCard streak={home.streak} />}
+
+      {home.offers.length > 0 && (
+        <>
+          <SectionTitle title="Offers for you" subtitle="Applied by us automatically. No codes needed." />
+          <OfferRail offers={home.offers} products={products} />
+        </>
+      )}
+
+      <SectionTitle
+        title="Most loved"
+        subtitle={`Rated by Worli families · tap to add to ${formatDay(day)}`}
+        action="See all"
+        onAction={() => router.push('/customer/products')}
+      />
+      {extras.error !== '' && <Notice tone="error">{extras.error}</Notice>}
+      <Rail>
+        {loved.map((product) => (
+          <ProductCard
+            key={product.id}
+            product={product}
+            width={168}
+            subscribed={subscribedIds.has(product.id)}
+            favourite={favourites.has(product.id)}
+            extra={extras.quantityOf(product.id)}
+            onExtra={(q) => extras.setQuantity(product.id, q)}
+            onOpen={setOpen}
+          />
+        ))}
+      </Rail>
+
+      <SectionTitle title="My subscriptions" action="Add" onAction={() => router.push('/customer/products')} />
       {home.subscriptions.length === 0 && (
         <Card>
           <Muted>You have no subscription yet. Pick a product to get it fresh every morning.</Muted>
@@ -268,26 +299,27 @@ export default function CustomerHome() {
         );
       })}
 
-      {suggestions.length > 0 && (
+      {saved.length > 0 && (
         <>
-          <SectionHeader title="You might need" action="See all" onAction={() => router.push('/customer/products')} />
-          <Muted>Tap + to add one to {formatDay(day)}.</Muted>
-          {extras.error !== '' && <Notice tone="error">{extras.error}</Notice>}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.cardRow}>
-            {suggestions.map((product) => (
+          <SectionTitle title="Your favourites" subtitle="The ones you saved with the heart" />
+          <Rail>
+            {saved.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
-                width={156}
-                favourite={favourites.has(product.id)}
+                width={168}
+                subscribed={subscribedIds.has(product.id)}
+                favourite
                 extra={extras.quantityOf(product.id)}
                 onExtra={(q) => extras.setQuantity(product.id, q)}
+                onOpen={setOpen}
               />
             ))}
-          </ScrollView>
+          </Rail>
         </>
       )}
 
+      <SectionTitle title="Make it yours" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.cardRow}>
         {banners.map((b) => (
           <Pressable key={b.title} style={[styles.banner, { backgroundColor: b.tint }]} onPress={() => router.push(b.href)}>
@@ -299,6 +331,18 @@ export default function CustomerHome() {
           </Pressable>
         ))}
       </ScrollView>
+
+      <SectionTitle title="Why families choose us" />
+      <PromiseGrid />
+      <BrandFooter />
+
+      <ProductSheet
+        product={open}
+        products={products}
+        home={home}
+        onClose={() => setOpen(null)}
+        onDone={(text) => (setNotice({ tone: 'success', text }), reload())}
+      />
     </Screen>
   );
 }
@@ -306,28 +350,38 @@ export default function CustomerHome() {
 function OrderCard({
   title,
   badge,
+  note,
   lines,
   discountPaise = 0,
+  onAdd,
 }: {
   title: string;
   badge: { icon: IconName; text: string };
+  note: string;
   lines: OrderLine[];
   /** Taken off by an offer when the order locked. */
   discountPaise?: number;
+  /** Shown while the order can still change. */
+  onAdd?: () => void;
 }) {
   const total = lines.reduce((sum, l) => sum + l.quantity * l.product.pricePaise, 0) - discountPaise;
   return (
-    <Card>
-      <View style={styles.row}>
+    <Card style={styles.order}>
+      <View style={styles.orderTop}>
         <View style={styles.truck}>
           <Icon name="truck" size={20} />
         </View>
-        <Text style={[styles.cardTitle, { flex: 1 }]}>{title}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.orderTitle}>{title}</Text>
+          <Text style={styles.orderWhen}>Arrives 5–7 AM</Text>
+        </View>
         <View style={styles.badge}>
           <Icon name={badge.icon} size={14} color={colors.ink} />
           <Text style={styles.badgeText}>{badge.text}</Text>
         </View>
       </View>
+      <View style={styles.orderBody}>
+      <Text style={styles.orderNote}>{note}</Text>
       {lines.length === 0 ? (
         <Muted>No delivery</Muted>
       ) : (
@@ -354,29 +408,44 @@ function OrderCard({
           </View>
         </>
       )}
+      {onAdd && (
+        <Pressable style={styles.addMore} onPress={onAdd}>
+          <Icon name="plus" size={16} color={colors.coral} />
+          <Text style={styles.addMoreText}>Add more items</Text>
+        </Pressable>
+      )}
+      </View>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  deliverTo: { color: colors.muted, fontSize: 12 },
   address: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  addressText: { flexShrink: 1, color: colors.ink, fontWeight: '700' },
+  home: { fontSize: 18, fontWeight: '900', color: colors.ink },
+  addressText: { color: colors.ink, opacity: 0.7, fontSize: 13, marginTop: 1 },
+  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: colors.white, fontWeight: '800', fontSize: 16 },
   wallet: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.white, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, ...shadow },
-  hello: { fontSize: 28, fontWeight: '800', color: colors.ink },
+  hello: { fontSize: 26, fontWeight: '900', color: colors.ink, letterSpacing: -0.5 },
   tagline: { color: colors.ink, opacity: 0.7 },
   categories: { marginTop: -66, marginHorizontal: -16 },
   categoryRow: { paddingHorizontal: 16, gap: 14 },
   category: { alignItems: 'center', gap: 6 },
   categoryCircle: { width: 64, height: 64, borderRadius: 32, borderWidth: 4, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', ...shadow },
   categoryLabel: { fontSize: 12, fontWeight: '700', color: colors.ink },
-  cutoff: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14 },
-  cutoffText: { flex: 1, color: colors.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   cardTitle: { fontSize: 17, fontWeight: '800', color: colors.ink },
-  truck: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.sun, alignItems: 'center', justifyContent: 'center' },
-  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: pastels.sky, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
+  truck: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.sun, alignItems: 'center', justifyContent: 'center' },
+  order: { padding: 0, gap: 0, overflow: 'hidden' },
+  orderTop: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pastels.sky, padding: 14 },
+  orderTitle: { fontSize: 17, fontWeight: '900', color: colors.ink },
+  orderWhen: { fontSize: 12, color: colors.ink, opacity: 0.7, fontWeight: '600' },
+  orderBody: { padding: 16, gap: 10 },
+  orderNote: { fontSize: 13, color: colors.muted },
+  addMore: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1.5, borderColor: '#ffd2c8', borderStyle: 'dashed', borderRadius: 14, paddingVertical: 10 },
+  addMoreText: { color: colors.coral, fontWeight: '800' },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.white, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
   badgeText: { fontSize: 12, fontWeight: '700', color: colors.ink },
   lineText: { flex: 1, color: colors.ink },
   total: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 },
