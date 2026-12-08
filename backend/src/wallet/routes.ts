@@ -3,8 +3,11 @@ import { z } from 'zod';
 import { requireUser } from '../auth/middleware.js';
 import { db } from '../db.js';
 import { ensureDeliveryDays } from '../delivery/engine.js';
+import { rechargeBonus } from '../domain/offers.js';
+import { istDate } from '../domain/time.js';
 import { isLowBalance } from '../domain/wallet.js';
 import { HttpError } from '../errors.js';
+import { eligibilityOf, loadOffers } from '../offers/store.js';
 import { createRazorpayOrder, isValidPaymentSignature, razorpayKeyId } from '../payments/razorpay.js';
 import { customerCoverage } from './coverage.js';
 import { creditRecharge } from './recharge.js';
@@ -36,12 +39,14 @@ walletRoutes.get('/customer/wallet', customerOnly, async (_req, res) => {
       amountPaise: t.amountPaise,
       balanceAfterPaise: t.balanceAfterPaise,
       note: t.note,
+      savingPaise: t.savingPaise,
       createdAt: t.createdAt,
     })),
   });
 });
 
 // Step 1 of a recharge: the order, and its amount, are made here. The app then opens Razorpay's checkout for it.
+// The server picks the offer bonus and stores it on the order, so what the customer is shown is what they get.
 walletRoutes.post('/customer/wallet/recharges', customerOnly, async (req, res) => {
   const { amountPaise } = z
     .object({
@@ -55,13 +60,19 @@ walletRoutes.post('/customer/wallet/recharges', customerOnly, async (req, res) =
     .parse(req.body);
   const user = res.locals.user;
 
+  const [offers, who] = await Promise.all([loadOffers('RECHARGE_BONUS'), eligibilityOf(user.id)]);
+  const bonus = rechargeBonus(offers, amountPaise, istDate(new Date()), who);
+
   const order = await createRazorpayOrder(amountPaise, { customerId: user.id });
-  await db.paymentOrder.create({ data: { razorpayOrderId: order.id, customerId: user.id, amountPaise } });
+  await db.paymentOrder.create({
+    data: { razorpayOrderId: order.id, customerId: user.id, amountPaise, offerId: bonus?.offer.id, bonusPaise: bonus?.bonusPaise ?? 0 },
+  });
 
   res.status(201).json({
     keyId: razorpayKeyId(),
     razorpayOrderId: order.id,
     amountPaise,
+    bonus: bonus && { offerName: bonus.offer.name, bonusPaise: bonus.bonusPaise },
     checkoutPath: `/pay/${order.id}`,
     prefill: { name: user.name, contact: user.phone },
   });
@@ -78,5 +89,10 @@ walletRoutes.post('/payments/razorpay/verify', async (req, res) => {
   }
   const result = await creditRecharge(body.razorpay_order_id, body.razorpay_payment_id);
   const customer = await db.customer.findUniqueOrThrow({ where: { userId: result.customerId } });
-  res.json({ creditedPaise: result.creditedPaise, duplicate: result.duplicate, balancePaise: customer.walletBalancePaise });
+  res.json({
+    creditedPaise: result.creditedPaise,
+    bonusPaise: result.bonusPaise,
+    duplicate: result.duplicate,
+    balancePaise: customer.walletBalancePaise,
+  });
 });

@@ -9,7 +9,7 @@ import { createToken } from '../src/auth/token.js';
 const { createOrder, saveOrder, credit } = vi.hoisted(() => ({
   createOrder: vi.fn(async () => ({ id: 'order_new' })),
   saveOrder: vi.fn(async () => ({})),
-  credit: vi.fn(async () => ({ customerId: 'cust-1', creditedPaise: 50_000, duplicate: false })),
+  credit: vi.fn(async () => ({ customerId: 'cust-1', creditedPaise: 50_000, bonusPaise: 0, duplicate: false })),
 }));
 vi.mock('../src/db.js', () => ({
   db: {
@@ -23,6 +23,26 @@ vi.mock('../src/payments/razorpay.js', async (original) => ({
   createRazorpayOrder: createOrder,
 }));
 vi.mock('../src/wallet/recharge.js', () => ({ creditRecharge: credit }));
+// One recharge offer, open to everyone, all the time.
+vi.mock('../src/offers/store.js', () => ({
+  loadOffers: async () => [
+    {
+      id: 'bonus',
+      name: '₹100 bonus on ₹2,000',
+      type: 'RECHARGE_BONUS',
+      valuePaise: 100_00,
+      minRechargePaise: 2000_00,
+      productId: null,
+      days: null,
+      newCustomersOnly: false,
+      startDate: '2000-01-01',
+      endDate: '2999-12-31',
+      usageLimit: 1,
+      active: true,
+    },
+  ],
+  eligibilityOf: async () => () => ({ uses: 0, hasDelivered: true }),
+}));
 
 let server: Server;
 let url: string;
@@ -52,7 +72,16 @@ test('a recharge order is made on the server for the amount asked, and only the 
   expect(body).toMatchObject({ keyId: 'rzp_test_key', razorpayOrderId: 'order_new', amountPaise: 50_000 });
   expect(JSON.stringify(body)).not.toContain('rzp-secret');
   expect(createOrder).toHaveBeenCalledWith(50_000, { customerId: 'cust-1' });
-  expect(saveOrder).toHaveBeenCalledWith({ data: { razorpayOrderId: 'order_new', customerId: 'cust-1', amountPaise: 50_000 } });
+  expect(saveOrder).toHaveBeenCalledWith({
+    data: { razorpayOrderId: 'order_new', customerId: 'cust-1', amountPaise: 50_000, offerId: undefined, bonusPaise: 0 },
+  });
+  expect(body.bonus).toBeNull();
+});
+
+test('a recharge that qualifies for an offer is told its bonus before paying, and the bonus is kept on the order', async () => {
+  const body = await (await post('/customer/wallet/recharges', { amountPaise: 2000_00 })).json();
+  expect(body.bonus).toEqual({ offerName: '₹100 bonus on ₹2,000', bonusPaise: 100_00 });
+  expect(saveOrder).toHaveBeenCalledWith({ data: expect.objectContaining({ offerId: 'bonus', bonusPaise: 100_00 }) });
 });
 
 test('recharge amounts are limited to whole rupees from ₹100 to ₹20,000', async () => {
@@ -71,7 +100,7 @@ const signed = (orderId: string, paymentId: string) => ({
 test('a payment with a valid signature is credited', async () => {
   const response = await post('/payments/razorpay/verify', signed('order_1', 'pay_1'), false);
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ creditedPaise: 50_000, duplicate: false, balancePaise: 55_000 });
+  expect(await response.json()).toEqual({ creditedPaise: 50_000, bonusPaise: 0, duplicate: false, balancePaise: 55_000 });
   expect(credit).toHaveBeenCalledWith('order_1', 'pay_1');
 });
 
