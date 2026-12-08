@@ -59,3 +59,13 @@ describe('sign-in', () => {
     expect((await fetch(`${url}/me`, { headers: { Authorization: 'Bearer nonsense' } })).status).toBe(401);
   });
 });
+
+describe('wrong codes', () => {
+  test('after 5 wrong codes the number is paused, even for the right code; other numbers are not', async () => {
+    for (let i = 0; i < 5; i++) expect((await verify({ phone: '9000000077', otp: '000000' })).status).toBe(401);
+    const blocked = await verify({ phone: '9000000077', otp: '123456' });
+    expect(blocked.status).toBe(429);
+    expect((await blocked.json()).error).toMatch(/Too many wrong tries\. Try again in 15 minutes/);
+    expect((await verify({ phone: '9000000001', otp: '123456' })).status).toBe(200);
+  });
+});

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db } from '../db.js';
 import { HttpError } from '../errors.js';
 import type { User } from '../generated/prisma/client.js';
+import { limited } from './attempts.js';
 import { requireUser } from './middleware.js';
 import { checkPassword, hashPassword, passwordProblem } from './password.js';
 import { normalizePhone } from './phone.js';
@@ -51,7 +52,7 @@ authRoutes.post('/auth/request-otp', (req, res) => {
 
 authRoutes.post('/auth/verify-otp', async (req, res) => {
   const body = z.object({ phone, otp: z.string() }).parse(req.body);
-  assertCode(body.otp);
+  await limited(`phone:${body.phone}`, () => assertCode(body.otp));
   const user = await db.user.upsert({ where: { phone: body.phone! }, update: {}, create: { phone: body.phone!, ...newCustomer } });
   res.json(signedIn(user));
 });
@@ -65,18 +66,21 @@ authRoutes.post('/auth/email/request-code', (req, res) => {
 // Sign in, or sign up, with a code sent to the email address. Also the way back in after a forgotten password.
 authRoutes.post('/auth/email/verify', async (req, res) => {
   const body = z.object({ email, code: z.string() }).parse(req.body);
-  assertCode(body.code);
+  await limited(`email:${body.email}`, () => assertCode(body.code));
   const user = await db.user.upsert({ where: { email: body.email }, update: {}, create: { email: body.email, ...newCustomer } });
   res.json(signedIn(user));
 });
 
 authRoutes.post('/auth/password', async (req, res) => {
   const body = z.object({ email, password: z.string().max(128) }).parse(req.body);
-  const user = await db.user.findUnique({ where: { email: body.email } });
   // The same answer whether the email is unknown or the password is wrong, so it does not reveal who has an account.
-  if (!user?.passwordHash || !(await checkPassword(body.password, user.passwordHash))) {
-    throw new HttpError(401, 'Email or password is not correct. No password yet? Sign in with an email code instead.');
-  }
+  const user = await limited(`password:${body.email}`, async () => {
+    const found = await db.user.findUnique({ where: { email: body.email } });
+    if (!found?.passwordHash || !(await checkPassword(body.password, found.passwordHash))) {
+      throw new HttpError(401, 'Email or password is not correct. No password yet? Sign in with an email code instead.');
+    }
+    return found;
+  });
   res.json(signedIn(user));
 });
 
@@ -117,14 +121,14 @@ async function claim(user: User, data: { phone: string } | { email: string }) {
 // Add or change the phone number, verified with a code. Customers need one before their first order.
 authRoutes.post('/me/phone', requireUser(), async (req, res) => {
   const body = z.object({ phone, otp: z.string() }).parse(req.body);
-  assertCode(body.otp);
+  await limited(`phone:${body.phone}`, () => assertCode(body.otp));
   res.json({ user: publicUser(await claim(res.locals.user, { phone: body.phone! })) });
 });
 
 // Add or change the email address, verified with a code.
 authRoutes.post('/me/email', requireUser(), async (req, res) => {
   const body = z.object({ email, code: z.string() }).parse(req.body);
-  assertCode(body.code);
+  await limited(`email:${body.email}`, () => assertCode(body.code));
   res.json({ user: publicUser(await claim(res.locals.user, { email: body.email })) });
 });
 
