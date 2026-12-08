@@ -70,7 +70,15 @@ model User {
 model Customer {
   userId             String  @id
   user               User    @relation(fields: [userId], references: [id])
+  // The one-line address riders see, built from the parts below when the customer saves them.
   address            String  @default("")
+  addressLabel       String  @default("Home") // Home, Work or Other
+  flat               String  @default("") // flat or house number, floor
+  building           String  @default("") // building or society
+  area               String  @default("") // street and area
+  landmark           String  @default("")
+  pincode            String  @default("")
+  // Pinned with the phone's location: the rider's map goes to the door, not just the street.
   latitude           Float?
   longitude          Float?
   instructions       String  @default("")

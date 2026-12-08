@@ -1,0 +1,8 @@
+-- AlterTable
+ALTER TABLE "Customer" ADD COLUMN     "addressLabel" TEXT NOT NULL DEFAULT 'Home',
+ADD COLUMN     "area" TEXT NOT NULL DEFAULT '',
+ADD COLUMN     "building" TEXT NOT NULL DEFAULT '',
+ADD COLUMN     "flat" TEXT NOT NULL DEFAULT '',
+ADD COLUMN     "landmark" TEXT NOT NULL DEFAULT '',
+ADD COLUMN     "pincode" TEXT NOT NULL DEFAULT '';
+
