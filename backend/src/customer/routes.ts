@@ -4,6 +4,7 @@ import { requireUser } from '../auth/middleware.js';
 import { fromDb, toDb } from '../dates.js';
 import { db } from '../db.js';
 import { ensureDeliveryDays } from '../delivery/engine.js';
+import { formatAddress, isServedPincode } from '../domain/address.js';
 import { calendarDay } from '../domain/calendar.js';
 import { firstEditableDate } from '../domain/cutoff.js';
 import { orderFor } from '../domain/order.js';
@@ -106,7 +107,21 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
     orderFor(day, schedules, extras).map((line) => ({ ...line, product: product(line.productId) }));
 
   res.json({
-    profile: { name, address: customer.address, instructions: customer.instructions },
+    profile: {
+      name,
+      address: customer.address,
+      instructions: customer.instructions,
+      // The parts, to edit. Customers from before parts existed have only the one line, in `address`.
+      addressParts: {
+        label: customer.addressLabel,
+        flat: customer.flat,
+        building: customer.building,
+        area: customer.area,
+        landmark: customer.landmark,
+        pincode: customer.pincode,
+      },
+      pinned: customer.latitude !== null && customer.longitude !== null,
+    },
     walletBalancePaise: customer.walletBalancePaise,
     // Worked out on the server from the stops: delivered days in a row, the next milestone, and badges.
     streak,
@@ -174,18 +189,53 @@ customerRoutes.put('/customer/ratings/:productId', customerOnly, async (req, res
   res.json({ stars });
 });
 
+const addressBody = z.object({
+  label: z.enum(['Home', 'Work', 'Other']).default('Home'),
+  flat: z.string().trim().min(1, 'Enter your flat or house number.').max(40),
+  building: z.string().trim().min(2, 'Enter your building or society.').max(80),
+  area: z.string().trim().min(3, 'Enter your street and area.').max(100),
+  landmark: z.string().trim().max(60).default(''),
+  pincode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter your 6-digit pincode.')
+    .refine(isServedPincode, 'We deliver only in Mumbai for now (pincodes 400001 to 400104).'),
+  // From the phone's location, when the customer pins it. Leaving them out keeps the pin there is.
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+});
+
+// Name, address and delivery instructions. Each part is saved only if sent, so each screen saves its own.
 customerRoutes.put('/customer/profile', customerOnly, async (req, res) => {
   const body = z
     .object({
-      name: z.string().trim().min(1, 'Enter your name.').max(60),
-      address: z.string().trim().min(5, 'Enter your full address.').max(200),
-      instructions: z.string().trim().max(200),
+      name: z.string().trim().min(1, 'Enter your name.').max(60).optional(),
+      address: addressBody.optional(),
+      instructions: z.string().trim().max(200).optional(),
     })
     .parse(req.body);
   const { id } = res.locals.user;
+  const a = body.address;
   await db.user.update({
     where: { id },
-    data: { name: body.name, customer: { update: { address: body.address, instructions: body.instructions } } },
+    data: {
+      name: body.name,
+      customer: {
+        update: {
+          instructions: body.instructions,
+          ...(a && {
+            address: formatAddress(a),
+            addressLabel: a.label,
+            flat: a.flat,
+            building: a.building,
+            area: a.area,
+            landmark: a.landmark,
+            pincode: a.pincode,
+            ...(a.latitude !== undefined && { latitude: a.latitude, longitude: a.longitude ?? null }),
+          }),
+        },
+      },
+    },
   });
   res.json({ ok: true });
 });
