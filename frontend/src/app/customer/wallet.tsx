@@ -1,11 +1,12 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '@/auth';
 import { Header } from '@/components/Header';
 import { Icon, type IconName } from '@/components/Icon';
 import { Button, Card, Chip, Loading, Muted, Notice, Price, Screen, SectionHeader, Title } from '@/components/ui';
-import { startRecharge, useWallet, type WalletTxn, type WalletTxnType } from '@/customer/wallet';
+import type { CustomerOffer } from '@/customer/api';
+import { previewBonus, startRecharge, useWallet, type WalletTxn, type WalletTxnType } from '@/customer/wallet';
 import { formatDateTimeIst, formatDay, formatRupees } from '@/format';
 import { colors, pastels } from '@/theme';
 
@@ -14,8 +15,8 @@ const presets = [200, 500, 1000, 2000];
 const kinds: Record<WalletTxnType, { label: string; icon: IconName; tint: string }> = {
   RECHARGE: { label: 'Recharge', icon: 'wallet', tint: pastels.mint },
   DELIVERY: { label: 'Delivery', icon: 'truck', tint: pastels.sky },
-  OFFER_BONUS: { label: 'Offer bonus', icon: 'star', tint: pastels.butter },
-  REWARD: { label: 'Reward', icon: 'star', tint: pastels.butter },
+  OFFER_BONUS: { label: 'Offer bonus', icon: 'gift', tint: pastels.butter },
+  REWARD: { label: 'Streak reward', icon: 'medal', tint: pastels.butter },
   ADMIN_ADJUSTMENT: { label: 'Adjustment', icon: 'edit', tint: pastels.lavender },
   REFUND: { label: 'Refund', icon: 'sync', tint: pastels.peach },
 };
@@ -35,6 +36,11 @@ export default function WalletScreen() {
   const min = wallet.minRechargePaise / 100;
   const max = wallet.maxRechargePaise / 100;
   const valid = Number.isInteger(rupees) && rupees >= min && rupees <= max;
+  const bonus = valid ? previewBonus(wallet.rechargeOffers, rupees * 100) : null;
+  // The smallest recharge offer still out of reach, to nudge the amount up.
+  const nearest = wallet.rechargeOffers
+    .filter((o) => o.usesLeft > 0 && (o.minRechargePaise ?? 0) > rupees * 100 && (!bonus || o.valuePaise > bonus.valuePaise))
+    .sort((a, b) => (a.minRechargePaise ?? 0) - (b.minRechargePaise ?? 0))[0];
   const shown = message ?? (status === 'paid' ? { ok: true, text: 'Payment received. Your wallet is topped up.' } : null);
 
   const pay = async () => {
@@ -84,6 +90,9 @@ export default function WalletScreen() {
 
         <Card>
           <Title>Add money</Title>
+          {wallet.rechargeOffers.map((o) => (
+            <OfferCard key={o.id} offer={o} onPress={() => setAmount(String((o.minRechargePaise ?? 0) / 100))} />
+          ))}
           <View style={styles.wrap}>
             {presets.map((p) => (
               <Chip key={p} label={formatRupees(p * 100)} selected={rupees === p} onPress={() => setAmount(String(p))} />
@@ -100,6 +109,17 @@ export default function WalletScreen() {
             />
           </View>
           {!valid && <Muted>{`Enter an amount from ₹${min} to ${formatRupees(max * 100)}.`}</Muted>}
+          {bonus && (
+            <View style={styles.bonus}>
+              <Icon name="gift" size={20} color={colors.mint} />
+              <Text style={styles.bonusText}>
+                {`+ ${formatRupees(bonus.valuePaise)} bonus. ${formatRupees(rupees * 100 + bonus.valuePaise)} goes into your wallet.`}
+              </Text>
+            </View>
+          )}
+          {nearest && valid && (
+            <Muted>{`Add ${formatRupees((nearest.minRechargePaise ?? 0) - rupees * 100)} more to get a ${formatRupees(nearest.valuePaise)} bonus.`}</Muted>
+          )}
           <Button
             title={busy ? 'Opening Razorpay…' : `Pay ${formatRupees(rupees * 100)}`}
             icon="lock"
@@ -126,6 +146,25 @@ export default function WalletScreen() {
   );
 }
 
+function OfferCard({ offer, onPress }: { offer: CustomerOffer; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={styles.offer} accessibilityRole="button" accessibilityLabel={`Use offer: ${offer.name}`}>
+      <View style={styles.offerIcon}>
+        <Icon name="gift" size={22} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.offerTitle}>{`Get ${formatRupees(offer.valuePaise)} bonus`}</Text>
+        <Text style={styles.rowNote}>
+          {`On a recharge of ${formatRupees(offer.minRechargePaise ?? 0)} or more · till ${formatDay(offer.endDate)} · ${
+            offer.usesLeft === 1 ? '1 use' : `${offer.usesLeft} uses`
+          } left`}
+        </Text>
+      </View>
+      <Icon name="forward" size={20} color={colors.muted} />
+    </Pressable>
+  );
+}
+
 function TxnRow({ txn, last }: { txn: WalletTxn; last: boolean }) {
   const kind = kinds[txn.type];
   const credit = txn.amountPaise > 0;
@@ -139,6 +178,7 @@ function TxnRow({ txn, last }: { txn: WalletTxn; last: boolean }) {
         <Text style={styles.rowNote} numberOfLines={2}>
           {txn.note} · {formatDateTimeIst(txn.createdAt)}
         </Text>
+        {txn.savingPaise > 0 && <Text style={styles.saved}>{`You saved ${formatRupees(txn.savingPaise)}`}</Text>}
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <Text style={[styles.amount, { color: credit ? colors.mint : colors.ink }]}>
@@ -165,4 +205,10 @@ const styles = StyleSheet.create({
   rowTitle: { fontWeight: '700', color: colors.ink },
   rowNote: { color: colors.muted, fontSize: 13 },
   amount: { fontWeight: '800', fontSize: 16 },
+  offer: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pastels.butter, borderRadius: 18, padding: 12 },
+  offerIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.sun, alignItems: 'center', justifyContent: 'center' },
+  offerTitle: { fontWeight: '800', color: colors.ink },
+  bonus: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: pastels.mint, borderRadius: 14, padding: 12 },
+  bonusText: { flex: 1, color: colors.ink, fontWeight: '700' },
+  saved: { color: colors.mint, fontWeight: '700', fontSize: 13, marginTop: 2 },
 });
