@@ -97,6 +97,8 @@ model Customer {
   rewards       MilestoneReward[]
   favourites    Favourite[]
   ratings       ProductRating[]
+
+  @@index([riderId, routeOrder])
 }
 
 model Product {
@@ -157,6 +159,8 @@ model Subscription {
 
   quantities QuantityChange[]
   pauses     Pause[]
+
+  @@index([customerId])
 }
 
 // Quantity is dated, so a change made after the cutoff cannot alter tomorrow's order.
@@ -177,6 +181,8 @@ model Pause {
   subscription   Subscription @relation(fields: [subscriptionId], references: [id])
   fromDate       DateTime     @db.Date
   toDate         DateTime     @db.Date
+
+  @@index([subscriptionId])
 }
 
 model AddOn {
@@ -214,6 +220,7 @@ model Delivery {
 
   @@unique([customerId, date])
   @@index([date, riderId])
+  @@index([status, date])
 }
 
 model DeliveryItem {
@@ -224,6 +231,9 @@ model DeliveryItem {
   product        Product  @relation(fields: [productId], references: [id])
   quantity       Int
   unitPricePaise Int // price frozen when the order locked
+
+  @@index([deliveryId])
+  @@index([productId])
 }
 
 model WalletTransaction {
@@ -256,6 +266,8 @@ model PaymentOrder {
   bonusPaise        Int       @default(0)
   paidAt            DateTime?
   createdAt         DateTime  @default(now())
+
+  @@index([customerId])
 }
 
 // Offline actions from a rider's phone. The phone generates the id, so a re-sync is a no-op.
@@ -267,6 +279,8 @@ model RiderAction {
   receivedAt     DateTime @default(now())
   accepted       Boolean
   message        String
+
+  @@index([receivedAt])
 }
 
 // Offers run on IST days from startDate to endDate, while active. Switching one off stops new uses.
@@ -306,6 +320,7 @@ model OfferRedemption {
   deliveries Delivery[]
 
   @@unique([offerId, customerId, useNumber])
+  @@index([customerId])
 }
 
 model MilestoneReward {
