@@ -13,6 +13,7 @@ import { addDays, istDate, type IsoDate } from '../domain/time.js';
 import { isLowBalance } from '../domain/wallet.js';
 import { HttpError } from '../errors.js';
 import { getSettings } from '../settings.js';
+import { streakSummary } from '../streak/rewards.js';
 import { customerCoverage } from '../wallet/coverage.js';
 import { month as monthParam } from './month.js';
 import { scheduleInclude, toSchedule } from './subscriptions.js';
@@ -77,6 +78,8 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
   await ensureDeliveryDays();
   const { cutoffTime, from } = await editableFrom();
   const tomorrow = addDays(istDate(new Date()), 1);
+  // Pays any milestone reward due before the balance is read, so the balance includes it.
+  const streak = await streakSummary(id);
 
   const [customer, subscriptions, addOns, products, favourites, ratings, delivered, tomorrowStop] = await Promise.all([
     db.customer.findUniqueOrThrow({ where: { userId: id } }),
@@ -103,6 +106,8 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
   res.json({
     profile: { name, address: customer.address, instructions: customer.instructions },
     walletBalancePaise: customer.walletBalancePaise,
+    // Worked out on the server from the stops: delivered days in a row, the next milestone, and badges.
+    streak,
     // How many coming delivery days the balance pays for; `low` when fewer than 2.
     walletCoverage: { ...coverage, low: isLowBalance(coverage) },
     cutoffTime,
