@@ -4,7 +4,7 @@ import { requireUser } from '../auth/middleware.js';
 import { fromDb, toDb } from '../dates.js';
 import { db } from '../db.js';
 import { ensureDeliveryDays } from '../delivery/engine.js';
-import { formatAddress, isServedPincode } from '../domain/address.js';
+import { formatAddress, isIndianPincode } from '../domain/address.js';
 import { calendarDay } from '../domain/calendar.js';
 import { firstEditableDate } from '../domain/cutoff.js';
 import { orderFor } from '../domain/order.js';
@@ -118,6 +118,8 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
         building: customer.building,
         area: customer.area,
         landmark: customer.landmark,
+        city: customer.city,
+        state: customer.state,
         pincode: customer.pincode,
       },
       pinned: customer.latitude !== null && customer.longitude !== null,
@@ -195,11 +197,9 @@ const addressBody = z.object({
   building: z.string().trim().min(2, 'Enter your building or society.').max(80),
   area: z.string().trim().min(3, 'Enter your street and area.').max(100),
   landmark: z.string().trim().max(60).default(''),
-  pincode: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/, 'Enter your 6-digit pincode.')
-    .refine(isServedPincode, 'We deliver only in Mumbai for now (pincodes 400001 to 400104).'),
+  city: z.string().trim().min(2, 'Enter your city.').max(50),
+  state: z.string().trim().min(2, 'Enter your state.').max(50),
+  pincode: z.string().trim().refine(isIndianPincode, 'Enter your 6-digit pincode.'),
   // From the phone's location, when the customer pins it. Leaving them out keeps the pin there is.
   latitude: z.number().min(-90).max(90).nullable().optional(),
   longitude: z.number().min(-180).max(180).nullable().optional(),
@@ -230,6 +230,8 @@ customerRoutes.put('/customer/profile', customerOnly, async (req, res) => {
             building: a.building,
             area: a.area,
             landmark: a.landmark,
+            city: a.city,
+            state: a.state,
             pincode: a.pincode,
             ...(a.latitude !== undefined && { latitude: a.latitude, longitude: a.longitude ?? null }),
           }),

@@ -28,7 +28,7 @@ const put = (body: object) =>
     body: JSON.stringify(body),
   });
 
-const address = { label: 'Home', flat: 'Flat 102', building: 'Sea Breeze Towers', area: 'Worli Sea Face', landmark: '', pincode: '400018' };
+const address = { label: 'Home', flat: 'Flat 102', building: 'Sea Breeze Towers', area: 'Worli Sea Face', landmark: '', city: 'Mumbai', state: 'Maharashtra', pincode: '400018' };
 
 test('saving the address stores its parts and the one line riders see', async () => {
   expect((await put({ address: { ...address, latitude: 19.01, longitude: 72.81 } })).status).toBe(200);
@@ -38,7 +38,9 @@ test('saving the address stores its parts and the one line riders see', async ()
       name: undefined,
       customer: {
         update: expect.objectContaining({
-          address: 'Flat 102, Sea Breeze Towers, Worli Sea Face, Mumbai 400018',
+          address: 'Flat 102, Sea Breeze Towers, Worli Sea Face, Mumbai, Maharashtra 400018',
+          city: 'Mumbai',
+          state: 'Maharashtra',
           pincode: '400018',
           latitude: 19.01,
           longitude: 72.81,
@@ -60,8 +62,14 @@ test('the name alone can be saved, leaving the address as it is', async () => {
   expect(update).toHaveBeenCalledWith({ where: { id: 'cust-1' }, data: { name: 'Asha Mehta', customer: { update: { instructions: undefined } } } });
 });
 
-test('an address outside Mumbai, or missing parts, is refused', async () => {
-  expect((await put({ address: { ...address, pincode: '560001' } })).status).toBe(400);
+test('an address anywhere in India is saved', async () => {
+  expect((await put({ address: { ...address, city: 'Bengaluru', state: 'Karnataka', pincode: '560001' } })).status).toBe(200);
+});
+
+test('a bad pincode, or missing parts, is refused', async () => {
+  update.mockClear();
+  expect((await put({ address: { ...address, pincode: '012345' } })).status).toBe(400);
+  expect((await put({ address: { ...address, city: '' } })).status).toBe(400);
   expect((await put({ address: { ...address, flat: '' } })).status).toBe(400);
   expect(update).not.toHaveBeenCalled();
 });
