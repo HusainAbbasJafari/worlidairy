@@ -31,3 +31,15 @@ test('an unknown path and an oversized body get JSON errors', async () => {
   expect((await big.json()).error).toMatch(/too large/);
   server.close();
 });
+
+test('answers carry security headers and no Express banner', async () => {
+  const server = createApp().listen(0);
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
+
+  const res = await fetch(`http://localhost:${port}/no-such-path`);
+  expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+  expect(res.headers.get('x-frame-options')).toBe('DENY');
+  expect(res.headers.get('x-powered-by')).toBeNull();
+  server.close();
+});
