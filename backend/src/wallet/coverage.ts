@@ -3,6 +3,7 @@ import { fromDb, toDb } from '../dates.js';
 import { db } from '../db.js';
 import { firstEditableDate } from '../domain/cutoff.js';
 import { orderFor } from '../domain/order.js';
+import { stopCharge } from '../domain/price.js';
 import { addDays, istDate } from '../domain/time.js';
 import { walletCoverage, type DayCost } from '../domain/wallet.js';
 import { getSettings } from '../settings.js';
@@ -37,7 +38,7 @@ export async function customerCoverage(customerId: string, balancePaise: number,
 
   const days: DayCost[] = locked.map((stop) => ({
     date: fromDb(stop.date),
-    costPaise: stop.items.reduce((sum, i) => sum + i.quantity * i.unitPricePaise, 0),
+    costPaise: stopCharge(stop),
   }));
   for (let date = from; date <= until; date = addDays(date, 1)) {
     const costPaise = orderFor(date, schedules, extras).reduce((sum, l) => sum + l.quantity * (price.get(l.productId) ?? 0), 0);

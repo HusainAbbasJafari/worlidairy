@@ -1,4 +1,5 @@
 import { orderFor, type OrderLine } from './order.js';
+import { itemsTotal } from './price.js';
 import type { SubscriptionSchedule } from './schedule.js';
 import type { IsoDate } from './time.js';
 
@@ -33,7 +34,7 @@ export function planStops(date: IsoDate, customers: StopCustomer[], prices: Map<
     if (lines.length === 0) continue;
 
     const items = lines.map((line) => ({ ...line, unitPricePaise: prices.get(line.productId) ?? 0 }));
-    const totalPaise = items.reduce((sum, item) => sum + item.quantity * item.unitPricePaise, 0);
+    const totalPaise = itemsTotal(items);
     stops.push({
       customerId: customer.id,
       riderId: customer.riderId,

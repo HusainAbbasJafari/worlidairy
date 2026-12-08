@@ -1,6 +1,10 @@
+import { stopCharge } from './price.js';
+
 export interface DemandStop {
   customerId: string;
   items: { productId: string; quantity: number; unitPricePaise: number }[];
+  /** Taken off by an intro price. */
+  discountPaise?: number;
   /** Not sent out because the wallet could not pay for it. */
   lowBalance: boolean;
 }
@@ -16,7 +20,7 @@ export interface DemandSheet {
   /** What to procure and pack: orders that will be sent out. */
   lines: DemandLine[];
   stops: number;
-  /** Value of the orders that will be sent out, at their prices. */
+  /** Value of the orders that will be sent out, at their prices less offers. */
   totalPaise: number;
   /** Ordered but held back for low balance: not packed, shown so the dairy can follow up. */
   heldBack: DemandLine[];
@@ -44,7 +48,7 @@ export function demandSheet(stops: DemandStop[]): DemandSheet {
   return {
     lines: addUp(out),
     stops: out.length,
-    totalPaise: out.reduce((sum, s) => sum + s.items.reduce((t, i) => t + i.quantity * i.unitPricePaise, 0), 0),
+    totalPaise: out.reduce((sum, s) => sum + stopCharge(s), 0),
     heldBack: addUp(held),
     heldBackStops: held.length,
   };

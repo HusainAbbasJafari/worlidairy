@@ -9,6 +9,7 @@ import { demandSheet, type DemandLine, type DemandStop } from '../domain/demand.
 import { isLockedOut } from '../domain/lockout.js';
 import { istInstant } from '../domain/riderAction.js';
 import { deliveredRate, routeStatus } from '../domain/routeStatus.js';
+import { stopCharge } from '../domain/price.js';
 import { checkTimes } from '../domain/settings.js';
 import { addDays, istDate } from '../domain/time.js';
 import { HttpError } from '../errors.js';
@@ -16,8 +17,6 @@ import { getSettings } from '../settings.js';
 
 export const operationsRoutes = Router();
 const adminOnly = requireUser('ADMIN');
-
-const stopTotal = (items: { quantity: number; unitPricePaise: number }[]) => items.reduce((sum, i) => sum + i.quantity * i.unitPricePaise, 0);
 
 // Today's delivery status for each route, as riders work. The app polls this.
 operationsRoutes.get('/admin/today', adminOnly, async (_req, res) => {
@@ -29,11 +28,18 @@ operationsRoutes.get('/admin/today', adminOnly, async (_req, res) => {
   const [stops, riders] = await Promise.all([
     db.delivery.findMany({
       where: { date: toDb(today) },
-      select: { riderId: true, status: true, reason: true, markedAt: true, items: { select: { quantity: true, unitPricePaise: true } } },
+      select: {
+        riderId: true,
+        status: true,
+        reason: true,
+        markedAt: true,
+        discountPaise: true,
+        items: { select: { quantity: true, unitPricePaise: true } },
+      },
     }),
     db.user.findMany({ where: { role: 'RIDER' }, orderBy: { name: 'asc' } }),
   ]);
-  const { routes, total } = routeStatus(stops.map((s) => ({ ...s, totalPaise: stopTotal(s.items) })));
+  const { routes, total } = routeStatus(stops.map((s) => ({ ...s, totalPaise: stopCharge(s) })));
   const lastMarked = (riderId: string | null) =>
     stops
       .filter((s) => s.riderId === riderId && s.markedAt && s.reason !== 'LOW_BALANCE' && s.reason !== 'MISSED_WINDOW')

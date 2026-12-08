@@ -3,6 +3,7 @@ import { fromDb, toDb } from '../dates.js';
 import { db } from '../db.js';
 import { firstEditableDate } from '../domain/cutoff.js';
 import { isLockedOut } from '../domain/lockout.js';
+import { stopCharge } from '../domain/price.js';
 import { actionTiming, nextStep } from '../domain/riderAction.js';
 import { planStops } from '../domain/stops.js';
 import { addDays, istDate, type IsoDate } from '../domain/time.js';
@@ -91,7 +92,7 @@ export async function planDay(date: IsoDate, today: IsoDate, skip: string[] = []
 
   const owed = new Map<string, number>();
   for (const d of unpaid) {
-    owed.set(d.customerId, (owed.get(d.customerId) ?? 0) + d.items.reduce((sum, i) => sum + i.quantity * i.unitPricePaise, 0));
+    owed.set(d.customerId, (owed.get(d.customerId) ?? 0) + stopCharge(d));
   }
   return planStops(
     date,
@@ -174,7 +175,7 @@ export async function applyRiderAction(riderId: string, action: RiderActionInput
             if (count === 0) throw new HttpError(409, 'This stop just changed. Trying again.');
           }
           if (step.charge) {
-            const amount = delivery.items.reduce((sum, i) => sum + i.quantity * i.unitPricePaise, 0);
+            const amount = stopCharge(delivery);
             const customer = await tx.customer.update({
               where: { userId: delivery.customerId },
               data: { walletBalancePaise: { decrement: amount } },
