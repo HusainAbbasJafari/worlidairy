@@ -59,6 +59,7 @@ model User {
   passwordHash String? // "scrypt$salt$hash"; never the password itself
   googleId     String?  @unique // Google's id for the account ("sub")
   name         String
+  avatarUrl    String? // "/images/<id>", a photo the person uploaded
   role         Role     @default(CUSTOMER)
   createdAt    DateTime @default(now())
 
@@ -95,7 +96,8 @@ model Product {
   name        String
   unit        String
   pricePaise  Int
-  imageUrl    String?
+  imageUrl    String? // the product family ("milk", "curd" ...): its category, colours and built-in picture
+  photoUrl    String? // "/images/<id>", an uploaded photo shown instead of the built-in picture
   active      Boolean  @default(true)
   sortOrder   Int      @default(0) // position in the catalogue, lowest first
   description String   @default("")
@@ -313,4 +315,14 @@ model Settings {
   id          Int    @id @default(1)
   cutoffTime  String @default("20:00") // IST, HH:mm
   lockoutTime String @default("07:00") // IST, HH:mm
+}
+
+// Photos uploaded from the app (product photos, profile pictures), served at /images/<id>.
+// Small (at most about 1.5 MB), so they live in the database and move with it to any host.
+model ImageFile {
+  id          String   @id @default(cuid())
+  contentType String // image/jpeg, image/png or image/webp, checked against the file's own bytes
+  data        Bytes
+  uploadedBy  String
+  createdAt   DateTime @default(now())
 }
