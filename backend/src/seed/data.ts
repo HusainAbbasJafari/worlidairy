@@ -176,9 +176,10 @@ export function buildSeed(today: IsoDate) {
       usageLimit: 2,
     },
     {
-      name: 'Welcome week: milk at ₹1',
+      name: 'Welcome week: 500 ml milk at ₹1',
       type: 'INTRO_PRICE' as const,
       valuePaise: rupees(1),
+      productId: 'milk-500',
       days: 7,
       newCustomersOnly: true,
       startDate: day(start),
