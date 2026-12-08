@@ -7,7 +7,7 @@ import { rechargeBonus } from '../domain/offers.js';
 import { istDate } from '../domain/time.js';
 import { isLowBalance } from '../domain/wallet.js';
 import { HttpError } from '../errors.js';
-import { eligibilityOf, loadOffers } from '../offers/store.js';
+import { eligibilityOf, loadOffers, offersFor } from '../offers/store.js';
 import { createRazorpayOrder, isValidPaymentSignature, razorpayKeyId } from '../payments/razorpay.js';
 import { customerCoverage } from './coverage.js';
 import { creditRecharge } from './recharge.js';
@@ -22,9 +22,10 @@ const customerOnly = requireUser('CUSTOMER');
 walletRoutes.get('/customer/wallet', customerOnly, async (_req, res) => {
   const customerId = res.locals.user.id;
   await ensureDeliveryDays();
-  const [customer, transactions] = await Promise.all([
+  const [customer, transactions, offers] = await Promise.all([
     db.customer.findUniqueOrThrow({ where: { userId: customerId } }),
     db.walletTransaction.findMany({ where: { customerId }, orderBy: { createdAt: 'desc' }, take: 100 }),
+    offersFor(customerId, istDate(new Date())),
   ]);
   const coverage = await customerCoverage(customerId, customer.walletBalancePaise);
 
@@ -33,6 +34,8 @@ walletRoutes.get('/customer/wallet', customerOnly, async (_req, res) => {
     coverage: { ...coverage, low: isLowBalance(coverage) },
     minRechargePaise: MIN_RECHARGE_PAISE,
     maxRechargePaise: MAX_RECHARGE_PAISE,
+    // Recharge bonuses this customer can still get, so the app can show the bonus before paying.
+    rechargeOffers: offers.filter((o) => o.type === 'RECHARGE_BONUS'),
     transactions: transactions.map((t) => ({
       id: t.id,
       type: t.type,

@@ -13,6 +13,7 @@ import { addDays, istDate, type IsoDate } from '../domain/time.js';
 import { isLowBalance } from '../domain/wallet.js';
 import { HttpError } from '../errors.js';
 import { getSettings } from '../settings.js';
+import { offersFor } from '../offers/store.js';
 import { streakSummary } from '../streak/rewards.js';
 import { customerCoverage } from '../wallet/coverage.js';
 import { month as monthParam } from './month.js';
@@ -81,7 +82,7 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
   // Pays any milestone reward due before the balance is read, so the balance includes it.
   const streak = await streakSummary(id);
 
-  const [customer, subscriptions, addOns, products, favourites, ratings, delivered, tomorrowStop] = await Promise.all([
+  const [customer, subscriptions, addOns, products, favourites, ratings, delivered, tomorrowStop, offers] = await Promise.all([
     db.customer.findUniqueOrThrow({ where: { userId: id } }),
     db.subscription.findMany({ where: { customerId: id }, include: scheduleInclude, orderBy: { createdAt: 'asc' } }),
     db.addOn.findMany({ where: { customerId: id, date: { gte: toDb(tomorrow) } }, orderBy: { date: 'asc' } }),
@@ -94,6 +95,7 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
       select: { productId: true },
     }),
     db.delivery.findUnique({ where: { customerId_date: { customerId: id, date: toDb(tomorrow) } } }),
+    offersFor(id, istDate(new Date())),
   ]);
 
   const coverage = await customerCoverage(id, customer.walletBalancePaise);
@@ -115,7 +117,8 @@ customerRoutes.get('/customer/home', customerOnly, async (_req, res) => {
     firstEditableDate: from,
     tomorrowOrder: lines(tomorrow),
     // Set once tomorrow's order has locked, e.g. NOT_DELIVERED / LOW_BALANCE when the wallet could not cover it.
-    tomorrowStop: tomorrowStop && { status: tomorrowStop.status, reason: tomorrowStop.reason },
+    tomorrowStop: tomorrowStop && { status: tomorrowStop.status, reason: tomorrowStop.reason, discountPaise: tomorrowStop.discountPaise },
+    offers,
     editableOrder: lines(from),
     subscriptions: schedules.map((s) => {
       // The quantity that applies to the next day the customer can still change.
