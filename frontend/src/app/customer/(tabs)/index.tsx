@@ -2,6 +2,7 @@ import { router, useFocusEffect, type Href } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth';
+import { Avatar } from '@/components/Avatar';
 import { BannerSlider, type Slide } from '@/components/BannerSlider';
 import { Header } from '@/components/Header';
 import { Icon, type IconName } from '@/components/Icon';
@@ -123,10 +124,10 @@ export default function CustomerHome() {
       header={
         <Header overlap={58}>
           <View style={styles.topRow}>
-            <Pressable style={{ flex: 1 }} onPress={() => router.push('/customer/profile')} accessibilityLabel="Delivery address">
+            <Pressable style={{ flex: 1 }} onPress={() => router.push('/customer/address')} accessibilityLabel="Delivery address">
               <View style={styles.address}>
                 <Icon name="location" size={20} color={colors.coral} />
-                <Text style={styles.home}>Home</Text>
+                <Text style={styles.home}>{home.profile.address ? home.profile.addressParts.label : 'Set address'}</Text>
                 <Icon name="down" size={18} color={colors.ink} />
               </View>
               <Text style={styles.addressText} numberOfLines={1}>
@@ -138,7 +139,7 @@ export default function CustomerHome() {
               <Price paise={home.walletBalancePaise} size={16} />
             </Pressable>
             <Pressable style={styles.avatar} onPress={() => router.push('/customer/profile')} accessibilityLabel="Profile">
-              <Text style={styles.avatarText}>{isNew ? '?' : first[0]?.toUpperCase()}</Text>
+              <Avatar name={isNew ? '?' : first} photo={session?.user.avatarUrl} size={40} />
             </Pressable>
           </View>
           <View>
@@ -172,7 +173,7 @@ export default function CustomerHome() {
         <Card>
           <Text style={styles.cardTitle}>Add your delivery address</Text>
           <Muted>We need it before your first delivery.</Muted>
-          <Button title="Add address" icon="location" onPress={() => router.push('/customer/profile')} />
+          <Button title="Add address" icon="location" onPress={() => router.push('/customer/address')} />
         </Card>
       )}
 
@@ -180,7 +181,7 @@ export default function CustomerHome() {
         <Card>
           <Text style={styles.cardTitle}>Add your mobile number</Text>
           <Muted>Your rider calls it if they cannot find your door. We need it before your first order.</Muted>
-          <Button title="Add number" icon="call" onPress={() => router.push('/customer/profile')} />
+          <Button title="Add number" icon="call" onPress={() => router.push('/customer/account')} />
         </Card>
       )}
 
@@ -424,8 +425,7 @@ const styles = StyleSheet.create({
   address: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   home: { fontSize: 18, fontWeight: '900', color: colors.ink },
   addressText: { color: colors.ink, opacity: 0.7, fontSize: 13, marginTop: 1 },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: colors.white, fontWeight: '800', fontSize: 16 },
+  avatar: { borderRadius: 22, borderWidth: 2, borderColor: colors.white },
   wallet: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.white, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, ...shadow },
   hello: { fontSize: 26, fontWeight: '900', color: colors.ink, letterSpacing: -0.5 },
   tagline: { color: colors.ink, opacity: 0.7 },

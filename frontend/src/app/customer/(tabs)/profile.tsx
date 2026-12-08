@@ -1,131 +1,171 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Constants from 'expo-constants';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth';
-import { AccountCard } from '@/components/AccountCard';
+import { EditableAvatar } from '@/components/EditableAvatar';
 import { Header } from '@/components/Header';
-import { Icon } from '@/components/Icon';
-import { Button, Card, Chip, Loading, Muted, Notice, Price, Screen, Title } from '@/components/ui';
-import { useCustomerAction, useCustomerHome } from '@/customer/api';
-import { contactLabel } from '@/format';
+import { Icon, type IconName } from '@/components/Icon';
+import { Loading, Notice, Screen } from '@/components/ui';
+import { useCustomerHome } from '@/customer/api';
+import { flash } from '@/flash';
+import { contactLabel, formatRupees } from '@/format';
 import { colors, pastels, shadow } from '@/theme';
 
-const presets = ['Ring the bell', 'Do not ring the bell', 'Leave at the door', 'Hang the bag on the gate', 'Hand to security'];
+/** One line of a menu: an icon, what it is, what it is set to now, and an arrow. */
+function Row({ icon, tint, label, value, badge, href, last }: { icon: IconName; tint: string; label: string; value?: string; badge?: string; href: Href; last?: boolean }) {
+  return (
+    <Pressable
+      onPress={() => router.push(href)}
+      style={({ pressed }) => [styles.row, !last && styles.rowLine, pressed && styles.pressed]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      <View style={[styles.rowIcon, { backgroundColor: tint }]}>
+        <Icon name={icon} size={20} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <View style={styles.rowTop}>
+          <Text style={styles.rowLabel}>{label}</Text>
+          {badge && <Text style={styles.badge}>{badge}</Text>}
+        </View>
+        {value ? (
+          <Text style={styles.rowValue} numberOfLines={2}>
+            {value}
+          </Text>
+        ) : null}
+      </View>
+      <Icon name="forward" size={20} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={styles.groupTitle}>{title}</Text>
+      <View style={styles.group}>{children}</View>
+    </View>
+  );
+}
+
+function Stat({ icon, color, value, label, href }: { icon: IconName; color: string; value: string; label: string; href: Href }) {
+  return (
+    <Pressable style={styles.stat} onPress={() => router.push(href)} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`}>
+      <Icon name={icon} size={22} color={color} />
+      <Text style={styles.statValue} numberOfLines={1}>
+        {value}
+      </Text>
+      <Text style={styles.statLabel}>{label}</Text>
+    </Pressable>
+  );
+}
 
 export default function Profile() {
   const { session, signOut } = useAuth();
   const { home, error, reload } = useCustomerHome();
-  const { run, busy } = useCustomerAction();
-  const [name, setName] = useState('');
-  const [address, setAddress] = useState('');
-  const [instructions, setInstructions] = useState('');
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [filled, setFilled] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const [saved, setSaved] = useState('');
 
-  useEffect(() => {
-    if (home && !filled) {
-      setName(home.profile.name === 'New Customer' ? '' : home.profile.name);
-      setAddress(home.profile.address);
-      setInstructions(home.profile.instructions);
-      setFilled(true);
-    }
-  }, [home, filled]);
+  // "Address saved" and the like, left by the screen the customer came back from.
+  useFocusEffect(useCallback(() => setSaved(flash.take()), []));
 
-  if (!home) return <Loading error={error} onRetry={reload} />;
-  const savedName = home.profile.name === 'New Customer' ? '' : home.profile.name;
-
-  const save = async () => {
-    try {
-      await run('/customer/profile', 'PUT', { name, address, instructions });
-      setMessage({ ok: true, text: 'Delivery details saved.' });
-      await reload();
-    } catch (e) {
-      setMessage({ ok: false, text: (e as Error).message });
-    }
-  };
+  if (!home || !session) return <Loading error={error} onRetry={reload} />;
+  const { profile } = home;
+  const name = profile.name === 'New Customer' ? '' : profile.name;
+  const active = home.subscriptions.length;
+  const offers = home.offers.length;
 
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-      <Screen
-        header={
-          <Header title="Profile">
-            <View style={styles.me}>
-              <View style={styles.avatar}>
-                <Text style={styles.initial}>{(savedName || '?').charAt(0).toUpperCase()}</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.name}>{savedName || 'Welcome!'}</Text>
-                <Text style={styles.phone}>{session && contactLabel(session.user)}</Text>
-              </View>
+    <Screen
+      header={
+        <Header overlap={44}>
+          <View style={styles.me}>
+            <EditableAvatar name={name} size={72} onError={setPhotoError} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.name} numberOfLines={1}>
+                {name || 'Add your name'}
+              </Text>
+              <Text style={styles.contact} numberOfLines={1}>
+                {contactLabel(session.user)}
+              </Text>
+              <Pressable onPress={() => router.push('/customer/edit-profile')} style={styles.edit} hitSlop={8} accessibilityRole="button">
+                <Text style={styles.editText}>Edit profile</Text>
+                <Icon name="forward" size={16} color={colors.coral} />
+              </Pressable>
             </View>
-          </Header>
-        }
-      >
-        <Pressable style={styles.wallet} onPress={() => router.push('/customer/wallet')} accessibilityRole="button">
-          <View style={styles.walletIcon}>
-            <Icon name="wallet" size={24} color={colors.mint} />
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.walletLabel}>Wallet balance</Text>
-            <Price paise={home.walletBalancePaise} size={26} />
-          </View>
-          <Text style={styles.walletLink}>Recharge & history</Text>
-          <Icon name="forward" size={20} />
-        </Pressable>
+        </Header>
+      }
+    >
+      <View style={styles.stats}>
+        <Stat icon="wallet" color={home.walletCoverage.low ? colors.coral : colors.mint} value={formatRupees(home.walletBalancePaise)} label="Wallet" href="/customer/wallet" />
+        <View style={styles.statLine} />
+        <Stat icon="flame" color={colors.coral} value={`${home.streak.days} ${home.streak.days === 1 ? 'day' : 'days'}`} label="Streak" href="/customer" />
+        <View style={styles.statLine} />
+        <Stat icon="sync" color={colors.sunDeep} value={String(active)} label={active === 1 ? 'Subscription' : 'Subscriptions'} href="/customer" />
+      </View>
 
-        <Card>
-          <Title>Delivery details</Title>
-          <Text style={styles.label}>Your name</Text>
-          <TextInput style={styles.input} value={name} onChangeText={setName} placeholder="Full name" placeholderTextColor={colors.muted} />
+      {saved ? <Notice tone="success">{saved}</Notice> : null}
+      {photoError ? <Notice tone="error">{photoError}</Notice> : null}
+      {!profile.address && <Notice tone="warning">Add your delivery address so we can start your deliveries.</Notice>}
 
-          <Text style={styles.label}>Delivery address</Text>
-          <TextInput
-            style={[styles.input, styles.multiline]}
-            value={address}
-            onChangeText={setAddress}
-            placeholder="Flat, building, street, area"
-            placeholderTextColor={colors.muted}
-            multiline
-          />
+      <Group title="Delivery">
+        <Row
+          icon={profile.addressParts.label === 'Work' ? 'work' : 'home'}
+          tint={pastels.peach}
+          label={profile.address ? `${profile.addressParts.label} address` : 'Add delivery address'}
+          value={profile.address || 'Flat, building, area and pincode'}
+          badge={profile.pinned ? 'Pinned' : undefined}
+          href="/customer/address"
+        />
+        <Row icon="info" tint={pastels.sky} label="Delivery instructions" value={profile.instructions || 'None yet: tell the rider where to leave it'} href="/customer/address" last />
+      </Group>
 
-          <Title>Delivery instructions</Title>
-          <Muted>Our riders come between 5 and 7 AM, often before you are awake.</Muted>
-          <View style={styles.wrap}>
-            {presets.map((preset) => (
-              <Chip key={preset} label={preset} selected={instructions === preset} onPress={() => setInstructions(preset)} />
-            ))}
-          </View>
-          <TextInput
-            style={styles.input}
-            value={instructions}
-            onChangeText={setInstructions}
-            placeholder="Or write your own"
-            placeholderTextColor={colors.muted}
-            maxLength={200}
-          />
-        </Card>
+      <Group title="Payments & rewards">
+        <Row icon="wallet" tint={pastels.mint} label="Wallet & transactions" value={`${formatRupees(home.walletBalancePaise)} · ${coverage(home.walletCoverage.daysCovered)}`} href="/customer/wallet" />
+        <Row icon="gift" tint={pastels.butter} label="Offers" value={offers ? `${offers} ${offers === 1 ? 'offer' : 'offers'} for you` : 'No offers right now'} href="/customer/wallet" />
+        <Row icon="calendar" tint={pastels.lavender} label="Delivery calendar" value="Past and coming deliveries, skips and vacations" href="/customer/calendar" last />
+      </Group>
 
-        {message && <Notice tone={message.ok ? 'success' : 'error'}>{message.text}</Notice>}
-        <Button title={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={save} />
-        <AccountCard />
-        <Button title="Sign out" icon="logout" variant="secondary" onPress={signOut} />
-      </Screen>
-    </KeyboardAvoidingView>
+      <Group title="Account">
+        <Row icon="shield" tint={pastels.sky} label="Login & security" value="Mobile number, email, password and Google" href="/customer/account" />
+        <Row icon="help" tint={pastels.rose} label="Help & FAQs" value="Cutoff times, wallet, skips and more" href="/customer/help" last />
+      </Group>
+
+      <Pressable style={({ pressed }) => [styles.signOut, pressed && styles.pressed]} onPress={signOut} accessibilityRole="button">
+        <Icon name="logout" size={20} color={colors.danger} />
+        <Text style={styles.signOutText}>Sign out</Text>
+      </Pressable>
+      <Text style={styles.version}>Worli Dairy · version {Constants.expoConfig?.version ?? '1.0.0'}</Text>
+    </Screen>
   );
 }
 
+const coverage = (days: number) => (days === 0 ? 'recharge to keep deliveries coming' : `covers ${days} delivery ${days === 1 ? 'day' : 'days'}`);
+
 const styles = StyleSheet.create({
-  me: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.sun, alignItems: 'center', justifyContent: 'center', ...shadow },
-  initial: { fontSize: 26, fontWeight: '800', color: colors.ink },
-  name: { fontSize: 22, fontWeight: '800', color: colors.ink },
-  phone: { color: colors.ink, opacity: 0.7 },
-  wallet: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: pastels.mint, borderRadius: 22, padding: 16 },
-  walletIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  walletLabel: { color: colors.ink, opacity: 0.75 },
-  walletLink: { color: colors.ink, fontWeight: '700' },
-  label: { fontWeight: '700', color: colors.ink, marginTop: 4 },
-  input: { backgroundColor: colors.page, borderWidth: 1.5, borderColor: colors.line, borderRadius: 16, padding: 14, fontSize: 16, color: colors.ink },
-  multiline: { minHeight: 80, textAlignVertical: 'top' },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  me: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingTop: 8 },
+  name: { fontSize: 22, fontWeight: '900', color: colors.ink, letterSpacing: -0.3 },
+  contact: { color: colors.ink, opacity: 0.7 },
+  edit: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 4, alignSelf: 'flex-start' },
+  editText: { color: colors.coral, fontWeight: '800' },
+  stats: { marginTop: -60, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, borderRadius: 22, paddingVertical: 14, ...shadow },
+  stat: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 6 },
+  statValue: { fontSize: 17, fontWeight: '900', color: colors.ink, marginTop: 2 },
+  statLabel: { fontSize: 12, color: colors.muted },
+  statLine: { width: 1, height: 40, backgroundColor: colors.line },
+  groupTitle: { fontSize: 13, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.8, marginTop: 6, marginLeft: 4 },
+  group: { backgroundColor: colors.white, borderRadius: 22, paddingHorizontal: 14, ...shadow },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: colors.line },
+  pressed: { opacity: 0.6 },
+  rowIcon: { width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowLabel: { fontSize: 16, fontWeight: '700', color: colors.ink },
+  rowValue: { color: colors.muted, fontSize: 13, marginTop: 2 },
+  badge: { fontSize: 11, fontWeight: '800', color: colors.mint, backgroundColor: pastels.mint, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
+  signOut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 54, borderRadius: 18, borderWidth: 1.5, borderColor: '#f3c8c0', backgroundColor: colors.white, marginTop: 6 },
+  signOutText: { color: colors.danger, fontWeight: '800', fontSize: 16 },
+  version: { textAlign: 'center', color: colors.muted, fontSize: 12, marginBottom: 80 },
 });

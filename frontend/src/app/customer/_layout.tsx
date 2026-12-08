@@ -10,6 +10,10 @@ export default function CustomerLayout() {
       <Stack.Screen name="subscribe" />
       <Stack.Screen name="subscription" />
       <Stack.Screen name="wallet" />
+      <Stack.Screen name="address" />
+      <Stack.Screen name="edit-profile" />
+      <Stack.Screen name="account" />
+      <Stack.Screen name="help" />
     </Stack>
   );
 }
