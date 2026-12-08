@@ -39,9 +39,9 @@ function problems(a: AddressParts): Partial<Record<Field, string>> {
  * The customer checks it before saving.
  */
 function splitOldAddress(line: string, parts: AddressParts): AddressParts {
-  const pincode = line.match(/(\d{6})/)?.[1] ?? '';
+  const pincode = line.match(/\b(\d{6})\b/)?.[1] ?? '';
   const pieces = line
-    .replace(/\d{6}/, '')
+    .replace(/\b\d{6}\b/, '')
     .split(',')
     .map((p) => p.trim())
     .filter((p) => p && !/^mumbai$/i.test(p));
