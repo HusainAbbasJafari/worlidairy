@@ -46,8 +46,8 @@ enum WalletTxnType {
 }
 
 enum OfferType {
-  RECHARGE_BONUS // extra credit on a recharge of at least minRechargePaise
-  INTRO_PRICE    // new subscribers pay valuePaise per unit for the first `days` days
+  RECHARGE_BONUS // valuePaise of extra credit on a recharge of at least minRechargePaise
+  INTRO_PRICE // one unit a day of productId at valuePaise, for the first `days` delivery days
 }
 
 // A person can sign in with any of: phone + code, email + code, email + password, or Google.
@@ -106,6 +106,7 @@ model Product {
   deliveryItems DeliveryItem[]
   favourites    Favourite[]
   ratings       ProductRating[]
+  offers        Offer[]
 }
 
 // A product the customer saved with the heart button.
@@ -139,7 +140,7 @@ model Subscription {
   productId  String
   product    Product   @relation(fields: [productId], references: [id])
   frequency  Frequency
-  weekdays   Int[]     // 0 = Sunday ... 6 = Saturday, only for WEEKDAYS
+  weekdays   Int[] // 0 = Sunday ... 6 = Saturday, only for WEEKDAYS
   startDate  DateTime  @db.Date
   endDate    DateTime? @db.Date
   createdAt  DateTime  @default(now())
@@ -194,6 +195,10 @@ model Delivery {
   proofPhotoUrl  String?
   proofLatitude  Float?
   proofLongitude Float?
+  // An intro price taken off this stop when it locked. The charge is the items' total minus this.
+  discountPaise  Int                 @default(0)
+  redemptionId   String?
+  redemption     OfferRedemption?    @relation(fields: [redemptionId], references: [id])
 
   items DeliveryItem[]
 
@@ -219,6 +224,8 @@ model WalletTransaction {
   amountPaise       Int // positive = credit, negative = debit
   balanceAfterPaise Int
   note              String
+  // What an offer took off this line (a delivery at an intro price), to show the saving.
+  savingPaise       Int           @default(0)
   // Unique, e.g. "delivery:<id>" or "razorpay:<paymentId>": the same event cannot be applied twice.
   idempotencyKey    String        @unique
   createdAt         DateTime      @default(now())
@@ -233,6 +240,10 @@ model PaymentOrder {
   customerId        String
   customer          Customer  @relation(fields: [customerId], references: [userId])
   amountPaise       Int
+  // The recharge bonus shown before payment. Credited with the payment if the usage limit still allows.
+  offerId           String?
+  offer             Offer?    @relation(fields: [offerId], references: [id])
+  bonusPaise        Int       @default(0)
   paidAt            DateTime?
   createdAt         DateTime  @default(now())
 }
@@ -248,33 +259,43 @@ model RiderAction {
   message        String
 }
 
+// Offers run on IST days from startDate to endDate, while active. Switching one off stops new uses.
 model Offer {
   id               String    @id @default(cuid())
   name             String
   type             OfferType
-  valuePaise       Int
-  minRechargePaise Int?
-  days             Int?
-  newCustomersOnly Boolean   @default(false)
+  valuePaise       Int // RECHARGE_BONUS: the bonus; INTRO_PRICE: the price of one unit
+  minRechargePaise Int? // RECHARGE_BONUS only
+  productId        String? // INTRO_PRICE only
+  product          Product?  @relation(fields: [productId], references: [id])
+  days             Int? // INTRO_PRICE only: delivery days at the intro price per use
+  newCustomersOnly Boolean   @default(false) // only customers with no delivered order yet can start it
   startDate        DateTime  @db.Date
   endDate          DateTime  @db.Date
   usageLimit       Int       @default(1) // per customer
   active           Boolean   @default(true)
+  createdAt        DateTime  @default(now())
 
   redemptions OfferRedemption[]
+  payments    PaymentOrder[]
 }
 
+// One use of an offer by a customer: a recharge bonus, or one run of intro-price days.
 model OfferRedemption {
   id             String   @id @default(cuid())
   offerId        String
   offer          Offer    @relation(fields: [offerId], references: [id])
   customerId     String
   customer       Customer @relation(fields: [customerId], references: [userId])
-  discountPaise  Int
+  // 1, 2, ... up to the offer's usageLimit. Unique, so the limit holds even when two uses race.
+  useNumber      Int
+  discountPaise  Int      @default(0) // the bonus credited, or the intro savings charged so far
   idempotencyKey String   @unique
   createdAt      DateTime @default(now())
 
-  @@index([offerId, customerId])
+  deliveries Delivery[]
+
+  @@unique([offerId, customerId, useNumber])
 }
 
 model MilestoneReward {
