@@ -31,7 +31,7 @@ export const checkoutPage = Router();
 checkoutPage.get('/pay/:razorpayOrderId', async (req, res) => {
   const order = await db.paymentOrder.findUnique({
     where: { razorpayOrderId: String(req.params.razorpayOrderId) },
-    include: { customer: { include: { user: true } } },
+    include: { customer: { include: { user: true } }, offer: true },
   });
   if (!order) return res.status(404).type('html').send('<p>This payment link is not valid.</p>');
 
@@ -44,6 +44,11 @@ checkoutPage.get('/pay/:razorpayOrderId', async (req, res) => {
     returnUrl: safeReturnUrl(req.query.return),
   };
   const amount = escape(rupees(order.amountPaise));
+  // The bonus picked when the order was made: shown before paying, credited with the payment.
+  const bonus =
+    order.offer && order.bonusPaise > 0
+      ? `<p class="bonus">+ ${escape(rupees(order.bonusPaise))} bonus credit<br><small>${escape(order.offer.name)}</small></p>`
+      : '';
 
   res.type('html').send(`<!doctype html>
 <html lang="en">
@@ -59,6 +64,8 @@ checkoutPage.get('/pay/:razorpayOrderId', async (req, res) => {
   .brand { font-weight: 800; font-size: 20px; margin: 0; }
   .label { color: #6b7088; margin: 6px 0 18px; }
   .amount { font-size: 40px; font-weight: 800; margin: 0 0 20px; }
+  .bonus { margin: -8px 0 20px; padding: 10px; border-radius: 14px; background: #e3f7ea; color: #1f7a45; font-weight: 700; }
+  .bonus small { font-weight: 500; }
   button, a.button { display: block; width: 100%; box-sizing: border-box; border: 0; border-radius: 999px; padding: 15px;
            font-size: 16px; font-weight: 700; cursor: pointer; text-decoration: none; color: #1b2240; }
   button { background: #ffd43b; }
@@ -72,6 +79,7 @@ checkoutPage.get('/pay/:razorpayOrderId', async (req, res) => {
   <p class="brand">Worli Dairy</p>
   <p class="label">Wallet recharge</p>
   <p class="amount">${amount}</p>
+  ${bonus}
   <button id="pay">Pay ${amount}</button>
   <a class="button" id="back" href="#">Back to the app</a>
   <p id="status"></p>
