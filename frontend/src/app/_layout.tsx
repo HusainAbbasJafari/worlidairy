@@ -1,7 +1,20 @@
-import { Stack } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { AuthProvider, useAuth } from '@/auth';
+import { Button } from '@/components/ui';
 import { colors, stackOptions } from '@/theme';
+
+/** Shown instead of a blank or red screen if a screen crashes: the customer can try again. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  console.error(error);
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 12, backgroundColor: colors.page }}>
+      <Text style={{ fontSize: 22, fontWeight: '800', color: colors.ink }}>Something went wrong</Text>
+      <Text style={{ fontSize: 15, color: colors.muted }}>This screen could not be shown. Your orders and wallet are safe.</Text>
+      <Button title="Try again" onPress={retry} />
+    </View>
+  );
+}
 
 export default function RootLayout() {
   return (
