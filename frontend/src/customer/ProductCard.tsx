@@ -7,8 +7,8 @@ import { familyOf } from '@/customer/catalog';
 import { colors, shadow } from '@/theme';
 
 /**
- * A product tile. "+" adds one as a one-time extra; after that it becomes a − n + control.
- * Tapping the tile opens the product's page.
+ * A product tile. Tapping it, or "+", opens the product's quick view (`onOpen`), or its page when there is none.
+ * Once something is added, "+" becomes a − n + control for quick changes.
  */
 export function ProductCard({
   product,
@@ -17,6 +17,7 @@ export function ProductCard({
   subscribed,
   favourite,
   width,
+  onOpen,
 }: {
   product: Product;
   extra: number;
@@ -24,11 +25,13 @@ export function ProductCard({
   subscribed?: boolean;
   favourite?: boolean;
   width?: number;
+  onOpen?: (product: Product) => void;
 }) {
   const family = familyOf(product);
+  const open = () => (onOpen ? onOpen(product) : router.push({ pathname: '/customer/product/[id]', params: { id: product.id } }));
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/customer/product/[id]', params: { id: product.id } })}
+      onPress={open}
       style={({ pressed }) => [styles.card, width ? { width } : styles.grow, pressed && styles.pressed]}
     >
       <View style={[styles.imageWrap, { backgroundColor: family.tint }]}>
@@ -59,7 +62,7 @@ export function ProductCard({
       </View>
       <Price paise={product.pricePaise} size={20} />
       {extra === 0 ? (
-        <Pressable accessibilityLabel={`Add ${product.name} once`} style={styles.add} onPress={() => onExtra(1)}>
+        <Pressable accessibilityLabel={`Add ${product.name} once`} style={styles.add} onPress={() => (onOpen ? onOpen(product) : onExtra(1))}>
           <Icon name="plus" size={20} />
         </Pressable>
       ) : (

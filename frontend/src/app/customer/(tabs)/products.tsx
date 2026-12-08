@@ -3,9 +3,10 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Header } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { Chip, ChipRow, Loading, Muted, Notice, Screen } from '@/components/ui';
-import { useCustomerHome, useExtras, useProducts } from '@/customer/api';
+import { useCustomerHome, useExtras, useProducts, type Product } from '@/customer/api';
 import { families, type Family } from '@/customer/catalog';
 import { ProductCard } from '@/customer/ProductCard';
+import { ProductSheet } from '@/customer/ProductSheet';
 import { formatClock, formatDay } from '@/format';
 import { colors, shadow } from '@/theme';
 
@@ -15,6 +16,8 @@ export default function Shop() {
   const extras = useExtras(home, reload);
   const [search, setSearch] = useState('');
   const [family, setFamily] = useState<Family | 'saved' | null>(null);
+  const [open, setOpen] = useState<Product | null>(null);
+  const [done, setDone] = useState('');
 
   if (!home || !catalogue.products) {
     return <Loading error={error || catalogue.error} onRetry={() => (reload(), catalogue.reload())} />;
@@ -56,13 +59,13 @@ export default function Shop() {
       </ChipRow>
 
       <Muted>
-        Tap <Text style={styles.bold}>+</Text> to add a product once, with your order on {formatDay(extras.day)}. Open a product to
-        subscribe.
+        Tap a product to add it once to {formatDay(extras.day)} or to subscribe.
       </Muted>
       {extras.day !== home.tomorrow && (
         <Notice tone="warning">Tomorrow's order locked at {formatClock(home.cutoffTime)}, so extras now go with {formatDay(extras.day)}.</Notice>
       )}
       {extras.error !== '' && <Notice tone="error">{extras.error}</Notice>}
+      {done !== '' && <Notice tone="success">{done}</Notice>}
 
       {rows.map((row) => (
         <View key={row[0]!.id} style={styles.row}>
@@ -74,12 +77,20 @@ export default function Shop() {
               onExtra={(q) => extras.setQuantity(product.id, q)}
               subscribed={subscribed.has(product.id)}
               favourite={favourites.has(product.id)}
+              onOpen={setOpen}
             />
           ))}
           {row.length === 1 && <View style={{ flex: 1 }} />}
         </View>
       ))}
       {shown.length === 0 && <Muted>{words ? `Nothing matches "${search}".` : 'Nothing here yet.'}</Muted>}
+      <ProductSheet
+        product={open}
+        products={catalogue.products}
+        home={home}
+        onClose={() => setOpen(null)}
+        onDone={(message) => (setDone(message), reload())}
+      />
     </Screen>
   );
 }
@@ -97,5 +108,4 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: 16, color: colors.ink, height: '100%' },
   row: { flexDirection: 'row', gap: 12 },
-  bold: { fontWeight: '800', color: colors.ink },
 });
