@@ -6,7 +6,8 @@
   "build": {
     "base": {
       "env": {
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "447775571362-c8i04efafon1ch2d0fqg0erf8btsaeha.apps.googleusercontent.com"
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "447775571362-c8i04efafon1ch2d0fqg0erf8btsaeha.apps.googleusercontent.com",
+        "EXPO_PUBLIC_API_URL": "https://worli-dairy-api-hl0o.onrender.com"
       }
     },
     "development": {
