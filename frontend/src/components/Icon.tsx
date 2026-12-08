@@ -46,6 +46,7 @@ const icons = {
   download: { ios: 'square.and.arrow.down', android: 'download', web: 'download' },
   mail: { ios: 'envelope.fill', android: 'mail', web: 'mail' },
   key: { ios: 'key.fill', android: 'key', web: 'key' },
+  close: { ios: 'xmark', android: 'close', web: 'close' },
   gift: { ios: 'gift.fill', android: 'redeem', web: 'redeem' },
   flame: { ios: 'flame.fill', android: 'local_fire_department', web: 'local_fire_department' },
   medal: { ios: 'medal.fill', android: 'military_tech', web: 'military_tech' },
