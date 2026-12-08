@@ -86,7 +86,7 @@ export function ProductSheet({
         <View style={styles.grabber} />
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={[styles.hero, { backgroundColor: family.tint }]}>
-            <ProductImage name={shown.imageUrl} size={170} />
+            <ProductImage name={shown.imageUrl} photo={shown.photoUrl} size={170} />
             <Pressable style={styles.close} onPress={close} accessibilityLabel="Close">
               <Icon name="close" size={18} />
             </Pressable>

@@ -266,7 +266,7 @@ export default function CustomerHome() {
           <Card key={sub.id}>
             <Pressable style={styles.row} onPress={() => router.push({ pathname: '/customer/subscription', params: { id: sub.id } })}>
               <View style={[styles.thumb, { backgroundColor: familyOf(sub.product).tint }]}>
-                <ProductImage name={sub.product.imageUrl} size={48} />
+                <ProductImage name={sub.product.imageUrl} photo={sub.product.photoUrl} size={48} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.product}>
@@ -388,7 +388,7 @@ function OrderCard({
         <>
           {lines.map((line) => (
             <View key={line.productId} style={styles.row}>
-              <ProductImage name={line.product.imageUrl} size={40} />
+              <ProductImage name={line.product.imageUrl} photo={line.product.photoUrl} size={40} />
               <Text style={styles.lineText}>
                 {line.product.name} {line.product.unit}
               </Text>

@@ -16,7 +16,7 @@ export interface Stop {
   reason: string | null;
   markedAt: string | null;
   customer: { name: string; phone: string; address: string; instructions: string; latitude: number | null; longitude: number | null };
-  items: { productId: string; name: string; unit: string; imageUrl: string | null; quantity: number }[];
+  items: { productId: string; name: string; unit: string; imageUrl: string | null; photoUrl?: string | null; quantity: number }[];
   /** True while the latest change to this stop is still waiting to reach the server. */
   waiting?: boolean;
 }
@@ -28,7 +28,7 @@ export interface Route {
   lockoutAt: string;
   lockedOut: boolean;
   stops: Stop[];
-  load: { productId: string; name: string; unit: string; imageUrl: string | null; quantity: number }[];
+  load: { productId: string; name: string; unit: string; imageUrl: string | null; photoUrl?: string | null; quantity: number }[];
 }
 
 /** A tap on Delivered / Not delivered, kept on the phone until the server has answered it. */

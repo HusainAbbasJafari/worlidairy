@@ -87,7 +87,7 @@ export default function ProductDetails() {
       <Screen header={<Header title="Product details" back="/customer/products" overlap={110} />}>
         <View style={styles.hero}>
           <View style={[styles.halo, { borderColor: family.tint }]}>
-            <ProductImage name={product.imageUrl} size={190} />
+            <ProductImage name={product.imageUrl} photo={product.photoUrl} size={190} />
           </View>
         </View>
 

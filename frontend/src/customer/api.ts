@@ -9,6 +9,8 @@ export interface Product {
   unit: string;
   pricePaise: number;
   imageUrl: string | null;
+  /** An uploaded photo, "/images/<id>"; shown instead of the family picture. */
+  photoUrl?: string | null;
   description: string;
   highlights: string[];
   /** Only on the catalogue (GET /products), not on products inside orders. */

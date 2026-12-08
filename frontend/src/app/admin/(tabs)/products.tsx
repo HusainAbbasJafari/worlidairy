@@ -48,7 +48,7 @@ export default function AdminProducts() {
       {data.products.map((p) => (
         <Pressable key={p.id} onPress={() => router.push({ pathname: '/admin/product', params: { id: p.id } })}>
           <Card style={[styles.row, !p.active && { opacity: 0.6 }]}>
-            <ProductImage name={p.imageUrl} size={52} />
+            <ProductImage name={p.imageUrl} photo={p.photoUrl} size={52} />
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{p.name}</Text>
               <Text style={styles.small}>

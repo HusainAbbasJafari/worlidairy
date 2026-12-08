@@ -85,6 +85,8 @@ export interface DemandLine {
   name: string;
   unit: string;
   imageUrl: string | null;
+  /** An uploaded photo, "/images/<id>"; shown instead of the family picture. */
+  photoUrl?: string | null;
   quantity: number;
   customers: number;
 }
@@ -143,6 +145,8 @@ export interface AdminProduct {
   unit: string;
   pricePaise: number;
   imageUrl: string | null;
+  /** An uploaded photo, "/images/<id>"; shown instead of the family picture. */
+  photoUrl?: string | null;
   active: boolean;
   sortOrder: number;
   description: string;

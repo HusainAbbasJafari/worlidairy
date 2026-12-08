@@ -157,7 +157,7 @@ export default function Calendar() {
           )}
           {detail.items.map((item) => (
             <View key={item.productId} style={styles.row}>
-              <ProductImage name={item.product.imageUrl} size={40} />
+              <ProductImage name={item.product.imageUrl} photo={item.product.photoUrl} size={40} />
               <Text style={[styles.text, { flex: 1 }]}>
                 {item.product.name} {item.product.unit}
               </Text>

@@ -13,7 +13,7 @@ function Lines({ lines }: { lines: DemandLine[] }) {
     <Card style={{ gap: 0, paddingVertical: 4 }}>
       {lines.map((line, i) => (
         <View key={line.productId} style={[styles.row, i > 0 && styles.rowLine]}>
-          <ProductImage name={line.imageUrl} size={44} />
+          <ProductImage name={line.imageUrl} photo={line.photoUrl} size={44} />
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{line.name}</Text>
             <Text style={styles.small}>

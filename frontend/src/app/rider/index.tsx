@@ -93,7 +93,7 @@ export default function RiderRoute() {
         </View>
         {route.load.map((line) => (
           <View key={line.productId} style={styles.loadRow}>
-            <ProductImage name={line.imageUrl} size={36} />
+            <ProductImage name={line.imageUrl} photo={line.photoUrl} size={36} />
             <Text style={styles.loadName}>
               {line.name} {line.unit}
             </Text>

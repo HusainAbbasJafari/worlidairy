@@ -54,7 +54,7 @@ export default function ManageSubscription() {
       <Card>
         <View style={styles.row}>
           <View style={[styles.thumb, { backgroundColor: familyOf(sub.product).tint }]}>
-            <ProductImage name={sub.product.imageUrl} size={60} />
+            <ProductImage name={sub.product.imageUrl} photo={sub.product.photoUrl} size={60} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>

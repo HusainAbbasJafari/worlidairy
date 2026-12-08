@@ -32,7 +32,7 @@ export function ProductCard({
   return (
     <Pressable onPress={open} style={({ pressed }) => [styles.card, width ? { width } : styles.grow, pressed && styles.pressed]}>
       <View style={[styles.imageWrap, { backgroundColor: family.tint }]}>
-        <ProductImage name={product.imageUrl} size={width ? Math.min(118, width - 40) : 110} />
+        <ProductImage name={product.imageUrl} photo={product.photoUrl} size={width ? Math.min(118, width - 40) : 110} />
         {subscribed && (
           <View style={styles.tag}>
             <Icon name="check" size={12} color={colors.mint} />

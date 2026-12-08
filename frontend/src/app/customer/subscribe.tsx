@@ -64,7 +64,7 @@ export default function Subscribe() {
       <Card>
         <View style={styles.row}>
           <View style={[styles.thumb, { backgroundColor: familyOf(product).tint }]}>
-            <ProductImage name={product.imageUrl} size={68} />
+            <ProductImage name={product.imageUrl} photo={product.photoUrl} size={68} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{product.name}</Text>

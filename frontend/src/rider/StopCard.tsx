@@ -66,7 +66,7 @@ export function StopCard({
       <View style={styles.items}>
         {stop.items.map((item) => (
           <View key={item.productId} style={styles.item}>
-            <ProductImage name={item.imageUrl} size={32} />
+            <ProductImage name={item.imageUrl} photo={item.photoUrl} size={32} />
             <Text style={styles.itemText}>
               <Text style={styles.qty}>{item.quantity} ×</Text> {item.name} {item.unit}
             </Text>

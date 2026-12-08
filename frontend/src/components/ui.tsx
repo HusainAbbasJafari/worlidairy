@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { API_URL } from '@/api';
 import { Icon, type IconName } from '@/components/Icon';
 import { productImages } from '@/images';
 import { colors, pastels, shadow } from '@/theme';
@@ -167,17 +168,25 @@ export function ChipRow({ children }: { children: ReactNode }) {
   );
 }
 
-/** `round` fills a circle with the photo instead of fitting the whole photo in a rounded square. */
-export function ProductImage({ name, size = 56, round }: { name: string | null; size?: number; round?: boolean }) {
-  const source = productImages[(name ?? 'milk') as keyof typeof productImages] ?? productImages.milk;
+/**
+ * A product's picture: its uploaded `photo` if it has one, else the built-in picture of its family (`name`).
+ * `round` fills a circle with the picture instead of fitting it in a rounded square.
+ */
+export function ProductImage({ name, photo, size = 56, round }: { name: string | null; photo?: string | null; size?: number; round?: boolean }) {
+  const source = photo
+    ? { uri: photoUri(photo) }
+    : (productImages[(name ?? 'milk') as keyof typeof productImages] ?? productImages.milk);
   return (
     <Image
       source={source}
       style={{ width: size, height: size, borderRadius: round ? size / 2 : size / 4, backgroundColor: colors.white }}
-      resizeMode={round ? 'cover' : 'contain'}
+      resizeMode={round || photo ? 'cover' : 'contain'}
     />
   );
 }
+
+/** Uploaded photos are stored as "/images/<id>" on the API server. */
+export const photoUri = (path: string) => (/^(https?:|data:|file:|blob:)/.test(path) ? path : `${API_URL}${path}`);
 
 /** "₹60" in large type, with paise (if any) and a unit in small type: ₹60.50 /day */
 export function Price({ paise, suffix, size = 22 }: { paise: number; suffix?: string; size?: number }) {
