@@ -8,6 +8,7 @@ import { actionTiming, nextStep } from '../domain/riderAction.js';
 import { planStops } from '../domain/stops.js';
 import { addDays, istDate, type IsoDate } from '../domain/time.js';
 import { HttpError } from '../errors.js';
+import { introProgress, introUseId } from '../offers/store.js';
 import { getSettings } from '../settings.js';
 import { isDuplicateKey, LONG_TRANSACTION } from '../transactions.js';
 
@@ -45,9 +46,27 @@ async function lockOrders(date: IsoDate, today: IsoDate, now: Date) {
   const stops = await planDay(date, today, existing.map((d) => d.customerId));
   if (stops.length === 0) return;
 
-  // Fixed ids, so two requests doing this at once cannot create a stop or an item twice.
+  // Fixed ids, so two requests doing this at once cannot create a stop, an item or an offer use twice.
   const stopId = (customerId: string) => `del-${customerId}-${date}`;
+  const useId = (s: (typeof stops)[number]) => s.intro && introUseId(s.intro.offerId, s.customerId, s.intro.useNumber);
   await db.$transaction(async (tx) => {
+    // The first intro-price day of a use records the use; later days find it already there.
+    await tx.offerRedemption.createMany({
+      skipDuplicates: true,
+      data: stops.flatMap((s) =>
+        s.intro
+          ? [
+              {
+                id: useId(s)!,
+                offerId: s.intro.offerId,
+                customerId: s.customerId,
+                useNumber: s.intro.useNumber,
+                idempotencyKey: `intro:${s.intro.offerId}:${s.customerId}:${s.intro.useNumber}`,
+              },
+            ]
+          : [],
+      ),
+    });
     await tx.delivery.createMany({
       skipDuplicates: true,
       data: stops.map((s) => ({
@@ -56,6 +75,8 @@ async function lockOrders(date: IsoDate, today: IsoDate, now: Date) {
         date: day,
         riderId: s.riderId,
         routeOrder: s.routeOrder,
+        discountPaise: s.discountPaise,
+        redemptionId: useId(s),
         ...(s.lowBalance && { status: 'NOT_DELIVERED' as const, reason: 'LOW_BALANCE' as const, markedAt: now }),
       })),
     });
@@ -77,7 +98,7 @@ async function lockOrders(date: IsoDate, today: IsoDate, now: Date) {
  */
 export async function planDay(date: IsoDate, today: IsoDate, skip: string[] = []) {
   const day = toDb(date);
-  const [customers, products, unpaid] = await Promise.all([
+  const [customers, products, unpaid, intro] = await Promise.all([
     db.customer.findMany({
       where: { userId: { notIn: skip } },
       include: {
@@ -88,6 +109,7 @@ export async function planDay(date: IsoDate, today: IsoDate, skip: string[] = []
     db.product.findMany({ select: { id: true, pricePaise: true } }),
     // Stops locked for earlier days but not charged yet: the wallet has to cover those too.
     db.delivery.findMany({ where: { status: 'PENDING', date: { gte: toDb(today), lt: day } }, include: { items: true } }),
+    introProgress(),
   ]);
 
   const owed = new Map<string, number>();
@@ -103,6 +125,7 @@ export async function planDay(date: IsoDate, today: IsoDate, skip: string[] = []
       availablePaise: c.walletBalancePaise - (owed.get(c.userId) ?? 0),
       subscriptions: c.subscriptions.map(toSchedule),
       addOns: c.addOns.map((a) => ({ productId: a.productId, quantity: a.quantity, date })),
+      introOffers: intro(c.userId),
     })),
     new Map(products.map((p) => [p.id, p.pricePaise])),
   );
@@ -147,7 +170,10 @@ export async function applyRiderAction(riderId: string, action: RiderActionInput
   const { lockoutTime } = await getSettings();
   try {
     return await db.$transaction(async (tx) => {
-      const delivery = await tx.delivery.findUnique({ where: { id: action.deliveryId }, include: { items: true } });
+      const delivery = await tx.delivery.findUnique({
+        where: { id: action.deliveryId },
+        include: { items: true, redemption: { include: { offer: true } } },
+      });
       let accepted = false;
       let message = 'This stop is not on your route.';
 
@@ -176,6 +202,7 @@ export async function applyRiderAction(riderId: string, action: RiderActionInput
           }
           if (step.charge) {
             const amount = stopCharge(delivery);
+            const saving = delivery.discountPaise ?? 0;
             const customer = await tx.customer.update({
               where: { userId: delivery.customerId },
               data: { walletBalancePaise: { decrement: amount } },
@@ -187,10 +214,15 @@ export async function applyRiderAction(riderId: string, action: RiderActionInput
                 type: 'DELIVERY',
                 amountPaise: -amount,
                 balanceAfterPaise: customer.walletBalancePaise,
-                note: `Delivery on ${date}`,
+                note: delivery.redemption && saving > 0 ? `Delivery on ${date} · ${delivery.redemption.offer.name}` : `Delivery on ${date}`,
+                savingPaise: saving,
                 idempotencyKey: `delivery:${delivery.id}`,
               },
             });
+            // The offer's total discount grows only when a discounted stop is actually charged.
+            if (delivery.redemptionId && saving > 0) {
+              await tx.offerRedemption.update({ where: { id: delivery.redemptionId }, data: { discountPaise: { increment: saving } } });
+            }
           }
         }
       }

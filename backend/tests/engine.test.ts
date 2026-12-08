@@ -8,6 +8,7 @@ const { fake, state } = vi.hoisted(() => {
     balance: 0,
     txns: [] as any[],
     actions: new Map<string, any>(),
+    redemptionDiscount: 0,
   };
   const duplicate = () => Object.assign(new Error('duplicate key'), { code: 'P2002' });
   const fake: any = {
@@ -30,6 +31,12 @@ const { fake, state } = vi.hoisted(() => {
         if (!d || d.status !== where.status || d.reason !== where.reason) return { count: 0 };
         Object.assign(d, data);
         return { count: 1 };
+      },
+    },
+    offerRedemption: {
+      update: async ({ data }: any) => {
+        state.redemptionDiscount += data.discountPaise.increment;
+        return {};
       },
     },
     customer: {
@@ -59,6 +66,7 @@ beforeEach(() => {
   state.actions.clear();
   state.txns.length = 0;
   state.balance = 50_000;
+  state.redemptionDiscount = 0;
   state.deliveries.set('stop-1', {
     id: 'stop-1',
     customerId: 'cust-1',
@@ -103,6 +111,19 @@ describe('wallet deduction', () => {
     await applyRiderAction('rider-1', action({ type: 'NOT_DELIVERED', reason: 'GATE_LOCKED' }), at('2026-12-09T06:30:00'));
     expect(state.txns).toHaveLength(0);
     expect(state.deliveries.get('stop-1')).toMatchObject({ status: 'NOT_DELIVERED', reason: 'GATE_LOCKED' });
+  });
+
+  test('a stop at an intro price charges the price after the offer and shows the saving', async () => {
+    Object.assign(state.deliveries.get('stop-1'), {
+      discountPaise: 5900,
+      redemptionId: 'use-1',
+      redemption: { offer: { name: 'Welcome week' } },
+    });
+    await applyRiderAction('rider-1', action(), at('2026-12-09T06:30:00'));
+    expect(state.txns).toEqual([
+      expect.objectContaining({ amountPaise: -(12_000 - 5900), savingPaise: 5900, note: 'Delivery on 2026-12-09 · Welcome week' }),
+    ]);
+    expect(state.redemptionDiscount).toBe(5900);
   });
 
   test("another rider's stop is refused", async () => {
