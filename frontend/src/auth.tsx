@@ -11,6 +11,8 @@ export interface User {
   role: 'CUSTOMER' | 'RIDER' | 'ADMIN';
   hasPassword?: boolean;
   hasGoogle?: boolean;
+  /** "/images/<id>": a profile picture they uploaded. */
+  avatarUrl?: string | null;
 }
 
 interface Session {

@@ -52,6 +52,11 @@ const icons = {
   gift: { ios: 'gift.fill', android: 'redeem', web: 'redeem' },
   flame: { ios: 'flame.fill', android: 'local_fire_department', web: 'local_fire_department' },
   medal: { ios: 'medal.fill', android: 'military_tech', web: 'military_tech' },
+  work: { ios: 'briefcase.fill', android: 'work', web: 'work' },
+  help: { ios: 'questionmark.circle', android: 'help', web: 'help' },
+  shield: { ios: 'checkmark.shield.fill', android: 'verified_user', web: 'verified_user' },
+  pin: { ios: 'mappin.and.ellipse', android: 'my_location', web: 'my_location' },
+  trash: { ios: 'trash', android: 'delete', web: 'delete' },
 } satisfies Record<string, SymbolViewProps['name']>;
 
 export type IconName = keyof typeof icons;
