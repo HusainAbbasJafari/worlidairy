@@ -13,7 +13,7 @@ import { stopCharge } from '../domain/price.js';
 import { checkTimes } from '../domain/settings.js';
 import { addDays, istDate } from '../domain/time.js';
 import { HttpError } from '../errors.js';
-import { getSettings } from '../settings.js';
+import { getSettings, saveSettings } from '../settings.js';
 
 export const operationsRoutes = Router();
 const adminOnly = requireUser('ADMIN');
@@ -111,7 +111,7 @@ operationsRoutes.put('/admin/settings', adminOnly, async (req, res) => {
   const body = z.object({ cutoffTime: z.string(), lockoutTime: z.string() }).parse(req.body);
   const problem = checkTimes(body.cutoffTime, body.lockoutTime);
   if (problem) throw new HttpError(400, problem);
-  const saved = await db.settings.upsert({ where: { id: 1 }, update: body, create: { id: 1, ...body } });
+  const saved = await saveSettings(body);
   // The new times decide what is locked from now on.
   forgetLastRun();
   res.json({ cutoffTime: saved.cutoffTime, lockoutTime: saved.lockoutTime });

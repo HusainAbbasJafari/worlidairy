@@ -54,3 +54,11 @@ test('times that make no sense are refused', async () => {
   expect((await response.json()).error).toMatch(/earlier/);
   expect(saveSettings).not.toHaveBeenCalled();
 });
+
+test('new times apply to the very next request, without reading them again', async () => {
+  await put('admin-1', { cutoffTime: '21:30', lockoutTime: '06:00' });
+  saveSettings.mockClear();
+  const response = await fetch(`${url}/admin/settings`, { headers: { Authorization: `Bearer ${createToken('admin-1')}` } });
+  expect(await response.json()).toEqual({ cutoffTime: '21:30', lockoutTime: '06:00' });
+  expect(saveSettings).not.toHaveBeenCalled();
+});
