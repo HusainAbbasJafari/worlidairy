@@ -46,6 +46,8 @@ export interface AddressParts {
   building: string;
   area: string;
   landmark: string;
+  city: string;
+  state: string;
   pincode: string;
 }
 

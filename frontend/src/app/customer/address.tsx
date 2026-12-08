@@ -17,10 +17,10 @@ const labels: { label: AddressParts['label']; icon: IconName }[] = [
 
 const presets = ['Ring the bell', 'Do not ring the bell', 'Leave at the door', 'Hang the bag on the gate', 'Hand to security'];
 
-/** Same rule as the server: Mumbai pincodes 400001 to 400104. */
-const servedPincode = (p: string) => /^400\d{3}$/.test(p) && Number(p) >= 400001 && Number(p) <= 400104;
+/** Same rule as the server: any Indian PIN code, 6 digits that never start with 0. */
+const indianPincode = (p: string) => /^[1-9]\d{5}$/.test(p);
 
-type Field = 'flat' | 'building' | 'area' | 'pincode';
+type Field = 'flat' | 'building' | 'area' | 'city' | 'state' | 'pincode';
 
 /** What is wrong with each part, checked before saving. The server checks the same again. */
 function problems(a: AddressParts): Partial<Record<Field, string>> {
@@ -28,8 +28,9 @@ function problems(a: AddressParts): Partial<Record<Field, string>> {
   if (!a.flat.trim()) out.flat = 'Enter your flat or house number.';
   if (a.building.trim().length < 2) out.building = 'Enter your building or society.';
   if (a.area.trim().length < 3) out.area = 'Enter your street and area.';
-  if (!/^\d{6}$/.test(a.pincode)) out.pincode = 'Enter your 6-digit pincode.';
-  else if (!servedPincode(a.pincode)) out.pincode = 'We deliver only in Mumbai for now (400001 to 400104).';
+  if (a.city.trim().length < 2) out.city = 'Enter your city.';
+  if (a.state.trim().length < 2) out.state = 'Enter your state.';
+  if (!indianPincode(a.pincode)) out.pincode = 'Enter your 6-digit pincode.';
   return out;
 }
 
@@ -45,9 +46,11 @@ function splitOldAddress(line: string, parts: AddressParts): AddressParts {
     .split(',')
     .map((p) => p.trim())
     .filter((p) => p && !/^mumbai$/i.test(p));
-  if (pieces.length < 3) return { ...parts, area: pieces.join(', ').slice(0, 100), pincode };
+  // Every one-line address is from before the app delivered outside Mumbai.
+  const place = /mumbai/i.test(line) ? { city: 'Mumbai', state: 'Maharashtra' } : {};
+  if (pieces.length < 3) return { ...parts, ...place, area: pieces.join(', ').slice(0, 100), pincode };
   const [flat = '', building = '', ...rest] = pieces;
-  return { ...parts, flat: flat.slice(0, 40), building: building.slice(0, 80), area: rest.join(', ').slice(0, 100), pincode };
+  return { ...parts, ...place, flat: flat.slice(0, 40), building: building.slice(0, 80), area: rest.join(', ').slice(0, 100), pincode };
 }
 
 function Input({ label, error, optional, ...props }: TextInputProps & { label: string; error?: string; optional?: boolean }) {
@@ -111,6 +114,8 @@ export default function Address() {
             f && {
               ...f,
               area: f.area || [place.street, place.district].filter(Boolean).join(', ').slice(0, 100),
+              city: f.city || (place.city ?? place.subregion ?? '').slice(0, 50),
+              state: f.state || (place.region ?? '').slice(0, 50),
               pincode: f.pincode || (place.postalCode ?? '').replace(/\D/g, '').slice(0, 6),
             },
           );
@@ -171,13 +176,13 @@ export default function Address() {
           <Input label="Landmark" optional value={form.landmark} onChangeText={set('landmark')} placeholder="e.g. Atria Mall" maxLength={60} />
           <View style={styles.pinRow}>
             <View style={{ flex: 1 }}>
+              <Input label="City" value={form.city} onChangeText={set('city')} placeholder="e.g. Pune" maxLength={50} error={wrong.city} />
+            </View>
+            <View style={{ flex: 1 }}>
               <Input label="Pincode" value={form.pincode} onChangeText={set('pincode')} placeholder="6 digits" keyboardType="number-pad" maxLength={6} error={wrong.pincode} />
             </View>
-            <View style={styles.city}>
-              <Text style={styles.label}>City</Text>
-              <Text style={styles.cityText}>Mumbai</Text>
-            </View>
           </View>
+          <Input label="State" value={form.state} onChangeText={set('state')} placeholder="e.g. Maharashtra" maxLength={50} error={wrong.state} />
         </View>
 
         <View style={styles.card}>
@@ -225,8 +230,6 @@ const styles = StyleSheet.create({
   inputError: { borderColor: colors.danger },
   error: { color: colors.danger, fontSize: 13 },
   pinRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  city: { flex: 1, gap: 6 },
-  cityText: { backgroundColor: colors.line, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13, fontSize: 16, color: colors.muted, overflow: 'hidden' },
   presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   preset: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line },
   presetOn: { borderColor: colors.mint, backgroundColor: pastels.mint },
