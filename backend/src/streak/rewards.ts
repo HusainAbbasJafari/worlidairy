@@ -1,0 +1,58 @@
+import { fromDb } from '../dates.js';
+import { db } from '../db.js';
+import { currentStreak, MILESTONES, milestonesDue, nextMilestone } from '../domain/streak.js';
+import { isDuplicateKey, LONG_TRANSACTION } from '../transactions.js';
+
+/** The customer's streak, worked out from their stops on the server. */
+async function streakOf(customerId: string) {
+  const stops = await db.delivery.findMany({ where: { customerId }, select: { date: true, status: true, reason: true } });
+  return currentStreak(stops.map((s) => ({ ...s, date: fromDb(s.date) })));
+}
+
+/**
+ * Credits every milestone the current streak has reached and the customer has not been rewarded for.
+ * Safe to call any number of times, at once too: each milestone is a unique (customer, days) row
+ * and its wallet line has the unique key "milestone:<customer>:<days>", so it is paid once, ever.
+ */
+export async function awardMilestones(customerId: string) {
+  const streak = await streakOf(customerId);
+  const earned = await db.milestoneReward.findMany({ where: { customerId }, select: { days: true } });
+
+  for (const milestone of milestonesDue(streak.days, earned.map((e) => e.days))) {
+    try {
+      await db.$transaction(async (tx) => {
+        await tx.milestoneReward.create({ data: { customerId, days: milestone.days } });
+        const customer = await tx.customer.update({
+          where: { userId: customerId },
+          data: { walletBalancePaise: { increment: milestone.rewardPaise } },
+        });
+        await tx.walletTransaction.create({
+          data: {
+            customerId,
+            type: 'REWARD',
+            amountPaise: milestone.rewardPaise,
+            balanceAfterPaise: customer.walletBalancePaise,
+            note: `Streak reward: ${milestone.badge} (${milestone.days} days)`,
+            idempotencyKey: `milestone:${customerId}:${milestone.days}`,
+          },
+        });
+      }, LONG_TRANSACTION);
+    } catch (e) {
+      // Another request paid this milestone a moment ago.
+      if (!isDuplicateKey(e)) throw e;
+    }
+  }
+  return streak;
+}
+
+/** What the home screen shows: the streak, the next milestone, and every badge with when it was earned. */
+export async function streakSummary(customerId: string) {
+  const streak = await awardMilestones(customerId);
+  const earned = await db.milestoneReward.findMany({ where: { customerId } });
+  return {
+    days: streak.days,
+    since: streak.since,
+    next: nextMilestone(streak.days),
+    badges: MILESTONES.map((m) => ({ ...m, earnedAt: earned.find((e) => e.days === m.days)?.createdAt ?? null })),
+  };
+}
